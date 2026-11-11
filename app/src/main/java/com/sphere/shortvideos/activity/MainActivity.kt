@@ -2,6 +2,7 @@ package com.sphere.shortvideos.activity
 
 import android.content.Intent
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
@@ -25,7 +26,6 @@ import com.sphere.shortvideos.fragment.ProfileFragment
 import com.sphere.shortvideos.fragment.TaskFragment
 import com.sphere.shortvideos.fragment.VideoStreamFragment
 import com.sphere.shortvideos.fragment.WithdrawFragment
-import com.sphere.shortvideos.helper.AppHelper
 import com.sphere.shortvideos.helper.DialogFragmentDisplayHelper
 import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.helper.ad.AdUtils
@@ -46,11 +46,11 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     private val startForResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (PermissionHelper.areNotificationsEnabled(this)) {
             NotificationPermissionEventReporter.postPermissionGranted()
-            if (moneyGe > 0) {
-                HelperRewardShow.addMoneyNotExChangeFlyAnim(moneyGe, 500)
-            }
+            NotificationHelper.restartFixService(this)
+            onNotificationGranted()
         }
     }
+    private val mPostPermission = PostPermission(this)
     private val h = SpineHelper()
     private val viewModel by viewModels<MainViewModel>()
 
@@ -66,7 +66,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         viewModel.collectHistoryRoom()
         lifecycleScope.launch {
             delay(1000)
-            NotificationHelper.showOrUpdateNotificationService(this@MainActivity)
+            NotificationHelper.showOrUpdateNotifFix(this@MainActivity,true)
         }
         if (MMKVRepository.isNewUser) {
             binding.ivFirstGuide.setOnClickListener { }
@@ -175,11 +175,35 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
                 val notificationDialogFragment = OpenNotificationDialogFragment()
                 notificationDialogFragment.onClaim = {
                     moneyGe = it
-                    NotificationPermissionEventReporter.postPermissionView()
-                    startForResult.launch(GoSettingAndCheckActivity.fetchIntent(activity, 0))
+                    requestNotificationPermission()
                 }
                 notificationDialogFragment.show(supportFragmentManager, "")
             }
+        }
+    }
+
+    /** 系统授权弹窗还能弹时优先弹系统弹窗，否则跳系统设置 */
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            goNotificationSetting()
+            return
+        }
+        mPostPermission.requestPermission { code ->
+            when (code) {
+                100 -> if (PermissionHelper.areNotificationsEnabled(this)) onNotificationGranted() else goNotificationSetting()
+                30 -> goNotificationSetting()
+            }
+        }
+    }
+
+    private fun goNotificationSetting() {
+        NotificationPermissionEventReporter.postPermissionView()
+        startForResult.launch(GoSettingAndCheckActivity.fetchIntent(activity, 0))
+    }
+
+    private fun onNotificationGranted() {
+        if (moneyGe > 0) {
+            HelperRewardShow.addMoneyNotExChangeFlyAnim(moneyGe, 500)
         }
     }
 
@@ -238,6 +262,10 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
 
     override fun onResume() {
         super.onResume()
+        // The settings checker can be finished while the app is in the background.
+        if (PermissionHelper.areNotificationsEnabled(this)) {
+            NotificationPermissionEventReporter.postPermissionGranted()
+        }
         AdUtils.run {
             preloadUnlock()
             preloadReward()

@@ -15,6 +15,7 @@ import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository
 import com.sphere.shortvideos.helper.risk.RiskHelper
 import com.sphere.shortvideos.notification.NotificationHelper
+import com.sphere.shortvideos.notification.NotificationHelper.showOrUpdateNotifFix
 import com.tencent.mmkv.MMKV
 import com.thinkup.core.api.TUSDK
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,7 @@ class App : Application() {
         mFbAndAdjustHelper.initAdjust(this)
         NotificationHelper.scheduleLocalNotifications(this)
         RiskHelper.eventSession(this)
-        SpWorker.start(mApp)
+        showOrUpdateNotifFix(mApp,true)
     }
 
     private fun initBackgroundActive() {

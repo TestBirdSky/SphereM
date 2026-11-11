@@ -54,7 +54,7 @@ object MoneyCacheHelper {
             localEvent("cash_dall", hashMapOf("money" to lastPostEvent))
             lastPostEvent += 5
         }
-        NotificationHelper.showOrUpdateNotificationService(mApp)
+        updateFix()
     }
 
     @Synchronized
@@ -62,7 +62,17 @@ object MoneyCacheHelper {
         if (value <= 0) return
         val reduceUsd = showMoneyToUsdMoney(value)
         userFetchMoneyUSD = (userFetchMoneyUSD - reduceUsd).coerceAtLeast(0.0)
-        NotificationHelper.showOrUpdateNotificationService(mApp)
+        updateFix()
+    }
+
+    private var timeFix = 0L
+
+    private fun updateFix() {
+        logError("updateFix-->")
+        if (System.currentTimeMillis() - timeFix < 30_000) return
+        timeFix = System.currentTimeMillis()
+        logError("updateFix-->2222")
+        NotificationHelper.showOrUpdateNotifFix(mApp)
     }
 
     fun showMoneyToUsdMoney(value: Double): Double {

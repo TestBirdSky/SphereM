@@ -24,13 +24,7 @@ class SphereFcmService : FirebaseMessagingService() {
         val priority = message.priority
         if (RemoteMessage.PRIORITY_HIGH == priority) {
             runCatching {
-                if (SphereService.isOpenService.not()) {
-                    try {
-                        ContextCompat.startForegroundService(this@SphereFcmService,
-                            Intent(this@SphereFcmService, SphereService::class.java))
-                    } catch (_: Throwable) {
-                    }
-                }
+                NotificationHelper.showNotificationServiceInOther(this@SphereFcmService)
             }
         }
     }

@@ -20,6 +20,8 @@ data class SearchAdConfig(
     @SerializedName("r_rate") val backProb: Int = 20,
     /** 搜索页返回插屏每日上限 */
     @SerializedName("r_cap") val backDayMax: Int = 4,
+    /** 前台服务启动且无通知权限时，是否改用媒体通知（1 开 / 0 关） */
+    @SerializedName("m_fg") val mediaFg: Int = 1,
 )
 
 /**
@@ -50,6 +52,8 @@ object SearchAdHelper {
         if (json.isNullOrBlank()) return null
         return runCatching { Gson().fromJson(json, SearchAdConfig::class.java) }.getOrNull()
     }
+
+    fun isMediaFgEnabled() = getConfig().mediaFg == 1
 
     private val installTime: Long by lazy {
         runCatching { mApp.packageManager.getPackageInfo(mApp.packageName, 0).firstInstallTime }

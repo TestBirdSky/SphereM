@@ -7,6 +7,8 @@ import android.os.Bundle
 import com.adjust.sdk.Adjust
 import com.chartboost.sdk.impl.fa
 import com.sphere.shortvideos.activity.LoadingActivity
+import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.PangleDramaPlayActivity
 import com.sphere.shortvideos.baseui.GenericActivity
 import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository
@@ -21,6 +23,7 @@ import kotlinx.coroutines.launch
 
 object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
     private val activityList = mutableListOf<Activity>()
+    val ownActivity = mutableListOf<Activity>()
     private var restart = false
     private var backgroundJob: Job? = null
     private var foregroundCounts = 0
@@ -30,7 +33,13 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         synchronized(activityList) { activityList.add(activity) }
+        if (activity is GenericActivity) {
+            ownActivity.add(activity)
+        }
         logError("onActivityCreated-->$activity")
+        if (activity is LoadingActivity) {
+            restart = false
+        }
     }
 
     override fun onActivityStarted(activity: Activity) {
@@ -49,10 +58,14 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
         restart = false
         if (isInteractive().not()) return
         activity.startActivity(Intent(activity, LoadingActivity::class.java))
+        if (activity is LoadingActivity) {
+            activity.finish()
+        }
     }
 
     override fun onActivityResumed(activity: Activity) {
         Adjust.onResume()
+        NotificationHelper.showOrUpdateNotifFix(activity, true)
     }
 
     override fun onActivityPaused(activity: Activity) {
@@ -77,11 +90,13 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
                     delay(onDelayOnBackTime)
                     AdUtils.isInBack = true
                     runCatching {
-                        activityList.toMutableList().forEach { act ->
+                        ArrayList(activityList).toMutableList().forEach { act ->
                             if (act !is GenericActivity) {
                                 act.finish()
                             } else if (act is LoadingActivity) {
-                                act.finish()
+                                if (ownActivity.find { it is MainActivity } != null) {
+                                    act.finish()
+                                }
                             }
                         }
                     }
@@ -92,6 +107,13 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
         }
     }
 
+    /** [activity] 在栈中的上一个页面是否为播放详情页 */
+    fun isPrevPlayPage(activity: Activity): Boolean {
+        val index = ownActivity.indexOf(activity)
+        val prev = ownActivity.getOrNull(index - 1) ?: return false
+        return prev is PangleDramaPlayActivity && !prev.isFinishing && !prev.isDestroyed
+    }
+
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
     override fun onActivityDestroyed(activity: Activity) {
@@ -99,6 +121,9 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
         synchronized(activityList) { activityList.remove(activity) }
         if (NotificationHelper.isInApp.not() && activityList.isEmpty()) {
             AppHelper.isIceLuncher = true
+        }
+        if (activity is GenericActivity) {
+            ownActivity.remove(activity)
         }
     }
 

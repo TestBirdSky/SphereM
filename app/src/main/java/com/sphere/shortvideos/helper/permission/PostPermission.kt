@@ -8,6 +8,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.sphere.shortvideos.helper.mmkv.MMKVData
+import com.sphere.shortvideos.notification.NotificationHelper
 
 /**
  * Date：2026/1/21
@@ -22,6 +23,7 @@ class PostPermission(private val activity: ComponentActivity) {
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
                 NotificationPermissionEventReporter.postPermissionGranted()
+                NotificationHelper.restartFixService(activity)
                 onPermissionResult?.invoke(100)
             } else {
                 PermissionHelper.showOpenNotifDialogFlag = 30

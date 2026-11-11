@@ -7,11 +7,11 @@ import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.sphere.shortvideos.GlobalConstants
-import com.sphere.shortvideos.R
 
 import com.sphere.shortvideos.baseui.GenericBindActivity
 import com.sphere.shortvideos.databinding.ActivityLoadingBinding
 import com.sphere.shortvideos.helper.AppHelper
+import com.sphere.shortvideos.helper.AppLifecycleManager
 import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVData
@@ -21,9 +21,9 @@ import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.notification.NotificationHelper
 import com.sphere.shortvideos.notification.NotificationHelper.isInApp
+import com.sphere.shortvideos.notification.NotificationHelper.showOrUpdateNotifFix
 import com.sphere.shortvideos.view.AnimViewHelper
 import com.sphere.shortvideos.vm.LoadingViewModel
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -45,6 +45,12 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
             AdUtils.preloadLaunch()
             checkPer({
                 viewModel.waitAdLoading(this, isFirstGoLoadingPage)
+                lifecycleScope.launch {
+                    delay(1500)
+                    if (isInApp) {
+                        showOrUpdateNotifFix(this@LoadingActivity, isLauncherService = true)
+                    }
+                }
             })
         }
         viewModel.nextLiveData.observe(this) {
@@ -77,6 +83,10 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
 
     private fun openMain() {
         isFirstGoLoadingPage = false
+        if (lastNotificationId <= 0 && AppLifecycleManager.isPrevPlayPage(this)) {
+            finish()
+            return
+        }
         nextView<MainActivity> {
             if (lastNotificationId > 0) putExtra(NotificationHelper.NOTIFICATION_ID_KEY, lastNotificationId)
         }
@@ -103,12 +113,6 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
                 withResumed {
                     mPostPermission.requestPermission {
                         call()
-                        lifecycleScope.launch {
-                            delay(1500)
-                            if (isInApp) {
-                                NotificationHelper.showOrUpdateNotificationService(this@LoadingActivity)
-                            }
-                        }
                     }
                 }
             }

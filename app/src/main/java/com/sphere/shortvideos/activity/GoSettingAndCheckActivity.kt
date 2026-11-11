@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.provider.Settings
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.sphere.shortvideos.helper.permission.NotificationPermissionEventReporter
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.notification.NotificationHelper
 import kotlinx.coroutines.delay
@@ -68,6 +69,7 @@ class GoSettingAndCheckActivity : AppCompatActivity() {
                 when (flag) {
                     0 -> {
                         if (NotificationHelper.hasNotificationPermission(this@GoSettingAndCheckActivity)) {
+                            NotificationPermissionEventReporter.postPermissionGranted()
                             startActivity(Intent(this@GoSettingAndCheckActivity, GoSettingAndCheckActivity::class.java))
                             return@launch
                         }

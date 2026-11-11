@@ -3,6 +3,7 @@ package com.sphere.shortvideos.service
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.notification.NotificationHelper
 
 /**
@@ -17,23 +18,21 @@ class SphereService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        isOpenService = true
-        // 确保通知渠道在启动前台服务之前已初始化
+        isOpenService = true // 确保通知渠道在启动前台服务之前已初始化
         NotificationHelper.initChannel(this)
     }
 
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return try {
-            // Android 要求：通过 startForegroundService 启动后，必须在 5s 内调用 startForeground
-            val notification = NotificationHelper.createFixNotification(this)
-            startForeground(NotificationHelper.NOTI_ID_FIXED, notification)
-            START_STICKY
-        } catch (t: Throwable) {
-            // 如果因为任何原因拉起前台失败，立刻停止服务，避免 RemoteServiceException 崩溃
-            stopSelf(startId)
-            START_NOT_STICKY
+        runCatching {
+            try {
+                logError("onStartCommand-->") // Android 要求：通过 startForegroundService 启动后，必须在 5s 内调用 startForeground
+                val notification = NotificationHelper.fetchFixNotif(this)
+                startForeground(NotificationHelper.NOTI_ID_FIXED, notification)
+            } catch (t: Throwable) {
+            }
         }
+        return START_STICKY
     }
 
     override fun onBind(p0: Intent?): IBinder? {

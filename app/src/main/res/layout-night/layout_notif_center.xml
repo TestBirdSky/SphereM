@@ -21,7 +21,7 @@
 
     <ImageView
         android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_height="match_parent"
         android:layout_gravity="center"
         android:scaleType="centerInside"
         android:src="@drawable/bg_notification_small_app_icon" />

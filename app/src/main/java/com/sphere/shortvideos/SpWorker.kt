@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.sphere.shortvideos.notification.NotificationHelper
 import com.sphere.shortvideos.notification.NotificationWorker
 import com.sphere.shortvideos.service.SphereService
 import kotlinx.coroutines.delay
@@ -25,21 +26,18 @@ class SpWorker(val context: Context, params: WorkerParameters) : CoroutineWorker
 
     override suspend fun doWork(): Result {
         runCatching {
-            delay(1500)
-            if (SphereService.isOpenService.not()) {
-                try {
-                    ContextCompat.startForegroundService(context,
-                        Intent(context, SphereService::class.java))
-                } catch (_: Throwable) {
-                }
-            }
+            delay(200)
+            NotificationHelper.showOrUpdateNotifFix(mApp,true)
         }
 
         return Result.success()
     }
 
     companion object {
+        private var timeEvent = 0L
         fun start(context: Context) {
+            if (System.currentTimeMillis() - timeEvent < 60_000 * 2) return
+            timeEvent = System.currentTimeMillis()
             val workManager = WorkManager.getInstance(context.applicationContext)
             val request = OneTimeWorkRequestBuilder<SpWorker>().build()
             workManager.enqueueUniqueWork("VideoCoreWorker", ExistingWorkPolicy.REPLACE, request)

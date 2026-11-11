@@ -11,7 +11,6 @@ import android.content.IntentFilter
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.widget.RemoteViews
-import androidx.core.app.AlarmManagerCompat
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -20,8 +19,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.chartboost.sdk.impl.fa
 import com.sphere.shortvideos.R
+import com.sphere.shortvideos.SpWorker
 import com.sphere.shortvideos.activity.LoadingActivity
 import com.sphere.shortvideos.helper.WithdrawAmountHelper
 import com.sphere.shortvideos.helper.isKRAndSam
@@ -31,13 +30,13 @@ import com.sphere.shortvideos.helper.isSamsungDevice
 import com.sphere.shortvideos.helper.isXiaomiDevice
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVData
-import com.sphere.shortvideos.helper.mmkv.MMKVRepository
 import com.sphere.shortvideos.helper.permission.PermissionHelper
 import com.sphere.shortvideos.helper.risk.RiskHelper
 import com.sphere.shortvideos.isDebugMode
 import com.sphere.shortvideos.isInteractive
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.mApp
+import com.sphere.shortvideos.helper.ad.SearchAdHelper
 import com.sphere.shortvideos.service.SphereService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +71,17 @@ object NotificationHelper {
     const val NOTI_ID_FCM_DATA = 1221
     const val NOTI_ID_FIXED = 10091
     private const val MAX_AD_CLICK_NOTIFICATIONS_PER_DAY = 6
+
+    // Generate one pool per process, excluding media and foreground-service IDs.
+    private val notificationSystemIds = buildSet<Int> {
+        while (size < 6) {
+            val id = Random.nextInt(10000, 20001)
+            if (id != NOTI_ID_MEDIA && id != NOTI_ID_FIXED) {
+                add(id)
+            }
+        }
+    }.toIntArray()
+    private var notificationSystemIdIndex = 0
 
     const val NOTIFICATION_ID_KEY = "notification_id"
     private const val WORK_NAME_23 = "local_notification_23"
@@ -162,9 +172,7 @@ object NotificationHelper {
 
     const val CHANNEL_ID = "ser_notification_channel"
     private const val CHANNEL_NAME = "notification_ser"
-    const val CHANNEL_ID_LOCAL = "local_notification_channel"  // 本地定时通知渠道（用于弹窗显示）
     const val CHANNEL_ID_LOCAL_MAX = "local_notification_channel_max"  // 本地定时通知渠道（用于弹窗显示）
-    private const val CHANNEL_NAME_LOCAL = "notification_local"
     private const val CHANNEL_NAME_LOCAL_MAX = "notification_local_max"
     const val CHANNEL_ID_MEDIA = "m_notification_channel"
     const val CHANNEL_ID_MEDIA_MAX = "m_notification_channel_max"
@@ -260,6 +268,7 @@ object NotificationHelper {
                                 delay(1000)
                                 notificationImplUU.showNotification(it)
                             }
+                            SpWorker.start(mApp)
                         }
 
                         Intent.ACTION_SCREEN_ON -> {
@@ -306,13 +315,13 @@ object NotificationHelper {
     fun scheduleLocalNotifications(context: Context) {
         registerScreenUnlockReceiver(context)
         openMediaInfo()
-        launcherScope(if (isDebugMode) 3 else 13, 79, {
+        launcherScope(if (isDebugMode) 3 else 23, 79, {
             showLocalNotification(context, LOCAL_TYPE_79)
         })
         launcherScope(if (isDebugMode) 1 else 5, 23, {
             showLocalNotification(context, LOCAL_TYPE_23)
         })
-        enqueueLocalWorker(context, WORK_NAME_23, LOCAL_TYPE_59, 59)
+        enqueueLocalWorker(context, WORK_NAME_23, LOCAL_TYPE_59)
     }
 
     private val workScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
@@ -347,10 +356,9 @@ object NotificationHelper {
         return showUnifiedNotification(context, notificationId, title, desc)
     }
 
-    private fun enqueueLocalWorker(context: Context, workName: String, type: Int, intervalMin: Long) {
-        val request =
-            PeriodicWorkRequestBuilder<NotificationWorker>(intervalMin / 2, TimeUnit.MINUTES).setInputData(workDataOf(
-                NotificationWorker.KEY_TYPE to type)).setInitialDelay(intervalMin, TimeUnit.MINUTES).build()
+    private fun enqueueLocalWorker(context: Context, workName: String, type: Int) {
+        val request = PeriodicWorkRequestBuilder<NotificationWorker>(29, TimeUnit.MINUTES).setInputData(workDataOf(
+            NotificationWorker.KEY_TYPE to type)).setInitialDelay(7, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
@@ -421,23 +429,60 @@ object NotificationHelper {
         }
     }
 
-    fun showOrUpdateNotificationService(context: Context) {
+    fun showOrUpdateNotifFix(context: Context, isLauncherService: Boolean = false) {
         if (isKRAndSam()) return
-        runCatching {
-            if (hasNotificationPermission(context).not()) {
-                return
-            }
+        if (isLauncherService.not()) {
+            updateFixedNotification(context)
+            return
+        } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context is Application) {
                 updateFixedNotification(context)
                 return
             }
-            if (SphereService.isOpenService || NotificationHelper.isInApp.not()) {
-                updateFixedNotification(context)
+            if (System.currentTimeMillis() - timeFix < 60_000) return
+            if (SphereService.isOpenService) {
+                val hasCreated =
+                    NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
+                if (!hasCreated) {
+                    updateFixedNotification(context)
+                }
             } else {
                 try {
+                    timeFix = System.currentTimeMillis()
                     ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
                 } catch (_: Throwable) {
+                    timeFix = System.currentTimeMillis() - 30_000
                 }
+            }
+        }
+    }
+
+    private var timeFix: Long = 0L
+    /** 通知授权成功后重置服务状态并重启前台服务 */
+    fun restartFixService(context: Context) {
+        if (isKRAndSam()) return
+        SphereService.isOpenService = false
+        runCatching { context.stopService(Intent(context, SphereService::class.java)) }
+        try {
+            timeFix = System.currentTimeMillis()
+            ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
+        } catch (_: Throwable) {
+            timeFix = 0L
+        }
+    }
+
+    fun showNotificationServiceInOther(context: Context) {
+        if (SphereService.isOpenService) {
+            val hasCreated = NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
+            if (!hasCreated) {
+                updateFixedNotification(context)
+            }
+        } else {
+            try {
+                timeFix = System.currentTimeMillis()
+                ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
+            } catch (_: Throwable) {
+                timeFix = 0L
             }
         }
     }
@@ -452,13 +497,28 @@ object NotificationHelper {
     }
 
     private fun updateFixedNotification(context: Context) {
-        val hasCreated = NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
-        if (!hasCreated) {
-            try {
-                NotificationManagerCompat.from(context).notify(NOTI_ID_FIXED, createFixNotification(context))
-            } catch (t: Throwable) {
-            }
+        if (hasNotificationPermission(context).not()) {
+            return
         }
+        try {
+            NotificationManagerCompat.from(context).notify(NOTI_ID_FIXED, createFixNotification(context))
+        } catch (t: Throwable) {
+        }
+    }
+
+    fun fetchFixNotif(context: Context): Notification {
+        val useMedia =
+            hasNotificationPermission(context).not()
+                    && SearchAdHelper.isMediaFgEnabled() && RiskHelper.isDoLimitWithIp()
+                .not()
+        if (useMedia) {
+            runCatching {
+                return createMediaNotification(context,
+                    context.getString(listAllTitle.random()),
+                    context.getString(listAllContent.random()))
+            }.onFailure { logError("fetchFixNotif media error--->$it") }
+        }
+        return createFixNotification(context)
     }
 
     fun createFixNotification(context: Context): Notification {
@@ -494,10 +554,9 @@ object NotificationHelper {
     private var jobBack: Job? = null
     private var lastEventTime = 0L
     fun onBackShowNotif() {
-        if (System.currentTimeMillis() - lastEventTime < 35_000) return
+        if (System.currentTimeMillis() - lastEventTime < 39_000) return
         jobBack?.cancel()
         jobBack = mainScope.launch {
-            delay(Random.nextLong(1000, 3500))
             if (isInteractive().not()) return@launch
             if (isInApp) return@launch
             lastEventTime = System.currentTimeMillis()
@@ -533,10 +592,10 @@ object NotificationHelper {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
             if (lastShowNotifTime > 0L && now - lastShowNotifTime < 20_000L) return
-            if (includeMediaNotification) {
+            if (!notifPeriod.isShowNotif(notificationId)) return
+            if (includeMediaNotification || hasPermission.not()) {
                 showMediaNotificationNow(context, title, desc)
             }
-            if (!notifPeriod.isShowNotif(notificationId)) return
             if (!hasPermission) return
             val notification = createLocalNotification(context, notificationId, title, desc)
             if (postNotification(context, notificationId, notification)) {
@@ -576,7 +635,8 @@ object NotificationHelper {
         val smallView = RemoteViews(context.packageName, R.layout.layout_notification_small).apply {
             setTextViewText(R.id.tv_title, title)
         }
-        val centerView = RemoteViews(context.packageName, arrayListOf(R.layout.layout_notif_center, R.layout.layout_notification_center).random()).apply {
+        val centerView = RemoteViews(context.packageName,
+            arrayListOf(R.layout.layout_notif_center, R.layout.layout_notification_center).random()).apply {
             setTextViewText(R.id.tv_title, title)
         }
         val bigView = RemoteViews(context.packageName, R.layout.layout_notification_big).apply {
@@ -618,35 +678,53 @@ object NotificationHelper {
         runCatching {
             logError("showMediaNotificationNow $title")
             if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA)) return
-            val channelId = initMediaNotificationChannel(context, isShowN = !isInApp)
-            val pendingIntent = getPendingI(context, NOTI_ID_MEDIA)
-            val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(R.drawable.ic_notification_app)
-                .setContentIntent(pendingIntent).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setLargeIcon(Icon.createWithResource(context, R.drawable.ic_notification_small_app_icon))
-                .setContentTitle(title).setContentText(desc)
-            if (RiskHelper.isDoLimit()) {
-                builder.setOngoing(true)
-            }
-            runCatching {
-                MediaNotificationReflection.setMediaStyleByReflection(context,
-                    builder,
-                    "MediaSessionSphere",
-                    pendingIntent)
-            }
-            postNotification(context, NOTI_ID_MEDIA, builder.build().also {
-                if (RiskHelper.isDoLimit()) {
-                    it.flags = it.flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
-                }
-            })
+            val isLimit = RiskHelper.isDoLimit()
+            postNotification(context, NOTI_ID_MEDIA, createMediaNotification(context, title, desc, isLimit))
         }.onFailure { logError("media notification error--->$it") }
+    }
+
+    private fun createMediaNotification(
+        context: Context,
+        title: String,
+        desc: String,
+        isOngoing: Boolean = false,
+    ): Notification {
+        val channelId = initMediaNotificationChannel(context, isShowN = !isInApp)
+        val pendingIntent = getPendingI(context, NOTI_ID_MEDIA)
+        val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(R.drawable.ic_notification_app)
+            .setContentIntent(pendingIntent).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setLargeIcon(Icon.createWithResource(context, R.drawable.ic_notification_small_app_icon))
+            .setContentTitle(title).setContentText(desc)
+        if (isOngoing) {
+            builder.setOngoing(true)
+        }
+        runCatching {
+            MediaNotificationReflection.setMediaStyleByReflection(context, builder, "MediaSessionSphere", pendingIntent)
+        }
+        return builder.build().also {
+            if (isOngoing) {
+                it.flags = it.flags or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_NO_CLEAR
+            }
+        }
+    }
+
+
+    @Synchronized
+    private fun nextNotificationSystemId(): Int {
+        val id = notificationSystemIds[notificationSystemIdIndex]
+        notificationSystemIdIndex = (notificationSystemIdIndex + 1) % notificationSystemIds.size
+        return id
     }
 
     @SuppressLint("MissingPermission")
     private fun postNotification(context: Context, notificationId: Int, notification: Notification): Boolean {
         val posted = runCatching {
-            val systemId =
-                if (notificationId != NOTI_ID_MEDIA && notificationId != NOTI_ID_FIXED && Build.VERSION.SDK_INT > Build.VERSION_CODES.VANILLA_ICE_CREAM && isLikedOSDevice()) 23980 else notificationId
+            val systemId = when {
+                notificationId == NOTI_ID_MEDIA || notificationId == NOTI_ID_FIXED -> notificationId
+                Build.VERSION.SDK_INT > Build.VERSION_CODES.VANILLA_ICE_CREAM && isLikedOSDevice() -> 23980
+                else -> nextNotificationSystemId()
+            }
             NotificationManagerCompat.from(context).notify(systemId, notification)
         }.onFailure { logError("post notification error--->$it") }.isSuccess
         if (posted) {
