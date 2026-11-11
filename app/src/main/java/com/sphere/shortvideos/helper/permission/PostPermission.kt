@@ -14,13 +14,14 @@ import com.sphere.shortvideos.helper.mmkv.MMKVData
  * Describe: 通知权限管理类
  */
 class PostPermission(private val activity: ComponentActivity) {
-    private var isFirstReqPost by MMKVData(true)
+    var isFirstReqPost by MMKVData(true)
 
     private var onPermissionResult: ((Int) -> Unit)? = null
 
     private val permissionLauncher: ActivityResultLauncher<String> =
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
+                NotificationPermissionEventReporter.postPermissionGranted()
                 onPermissionResult?.invoke(100)
             } else {
                 PermissionHelper.showOpenNotifDialogFlag = 30
@@ -42,6 +43,7 @@ class PostPermission(private val activity: ComponentActivity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (isFirstReqPost) {
                 isFirstReqPost = false
+                NotificationPermissionEventReporter.postPermissionView()
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 when {
@@ -49,6 +51,7 @@ class PostPermission(private val activity: ComponentActivity) {
                         onResult(100)
                     }
                     activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> { // 第二次弹窗
+                        NotificationPermissionEventReporter.postPermissionView()
                         permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                     else -> {

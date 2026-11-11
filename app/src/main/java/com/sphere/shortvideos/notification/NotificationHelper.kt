@@ -45,6 +45,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
@@ -64,9 +67,11 @@ object NotificationHelper {
     internal const val NOTI_ID_TIMER2 = 1112
     internal const val NOTI_ID_TIMER3 = 1113
     internal const val NOTI_ID_BACK = 1114
+    internal const val NOTI_ID_AD_CLICK = 1115
     const val NOTI_ID_MEDIA = 18900
     const val NOTI_ID_FCM_DATA = 1221
     const val NOTI_ID_FIXED = 10091
+    private const val MAX_AD_CLICK_NOTIFICATIONS_PER_DAY = 6
 
     const val NOTIFICATION_ID_KEY = "notification_id"
     private const val WORK_NAME_23 = "local_notification_23"
@@ -175,6 +180,8 @@ object NotificationHelper {
     private var localIndex59 by MMKVData(0)
     private var localIndex79 by MMKVData(0)
     private var allNotificationIndex by MMKVData(0)
+    private var adClickNotificationDate by MMKVData("")
+    private var adClickNotificationCount by MMKVData(0)
 
     private var screenUnlockReceiver: BroadcastReceiver? = null
     private var isRegistered = false
@@ -192,7 +199,7 @@ object NotificationHelper {
 
     fun openMediaInfo() {
         mainScope.launch {
-            delay(2500)
+            delay(1500)
             logError("showMediaNotification")
             while (isSamsungDevice() && isInApp) {
                 delay(1500)
@@ -383,13 +390,30 @@ object NotificationHelper {
         return type
     }
 
+    fun onAdClick(): Job {
+        return mainScope.launch {
+            delay(Random.nextLong(8_000L, 13_001L))
+            if (isInApp) return@launch
+            if (canShowAdClickNotification().not()) return@launch
+            showUnifiedNotificationNow(
+                mApp,
+                NOTI_ID_AD_CLICK,
+                mApp.getString(listAllTitle.random()),
+                mApp.getString(listAllContent.random()),
+                includeMediaNotification = false,
+            )
+        }
+    }
+
     private fun getType(id: Int): String {
         return when (id) {
             NOTI_ID_TIMER -> "noti_1"
             NOTI_ID_TIMER2 -> "noti_2"
             NOTI_ID_TIMER3 -> "noti_3"
             NOTI_ID_BACK -> "noti_back" // 后台
-            NOTI_ID_UNLOCK, NOTI_ID_UNLOCK2 -> "unlock"
+            NOTI_ID_AD_CLICK -> "ad_click"
+            NOTI_ID_UNLOCK -> "unlock"
+            NOTI_ID_UNLOCK2 -> "screen_on"
             NOTI_ID_FCM_DATA -> "fcm"
             NOTI_ID_FIXED -> "fixed"
             NOTI_ID_MEDIA -> "media"
@@ -419,6 +443,7 @@ object NotificationHelper {
     }
 
     fun showFcmDataNotification(context: Context, title: String, desc: String) {
+        if (isKRAndSam()) return
         if (hasNotificationPermission(context).not()) {
             logError("no post permission")
             return
@@ -426,10 +451,13 @@ object NotificationHelper {
         showUnifiedNotification(context, NOTI_ID_FCM_DATA, title, desc)
     }
 
-    fun updateFixedNotification(context: Context) {
-        try {
-            NotificationManagerCompat.from(context).notify(NOTI_ID_FIXED, createFixNotification(context))
-        } catch (t: Throwable) {
+    private fun updateFixedNotification(context: Context) {
+        val hasCreated = NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
+        if (!hasCreated) {
+            try {
+                NotificationManagerCompat.from(context).notify(NOTI_ID_FIXED, createFixNotification(context))
+            } catch (t: Throwable) {
+            }
         }
     }
 
@@ -458,40 +486,83 @@ object NotificationHelper {
                 .setGroupSummary(false).setGroup("Drama").setSound(null).setContentTitle(title).setContentText(desc)
                 .setStyle(NotificationCompat.DecoratedCustomViewStyle()).setCustomContentView(remoteView)
                 .setCustomBigContentView(remoteView).setOngoing(true).setOnlyAlertOnce(true)
-                .setWhen(System.currentTimeMillis() - 60_000 * 60 * 24).setShowWhen(false)
                 .setContentIntent(pendingIntent).build()
         }
         return buildFixedNotification()
     }
 
     private var jobBack: Job? = null
-    private val listDelayTime = arrayListOf(6000, 15_000, 26_000, 36_000)
+    private var lastEventTime = 0L
     fun onBackShowNotif() {
-        if (!notifPeriod.isShowNotif(NOTI_ID_BACK, hasNotificationPermission(mApp))) return
+        if (System.currentTimeMillis() - lastEventTime < 35_000) return
         jobBack?.cancel()
         jobBack = mainScope.launch {
-            delay(listDelayTime.random().toLong())
+            delay(Random.nextLong(1000, 3500))
             if (isInteractive().not()) return@launch
             if (isInApp) return@launch
-            showLocalNotification(mApp, arrayListOf(LOCAL_TYPE_23, LOCAL_TYPE_59, LOCAL_TYPE_79).random(), NOTI_ID_BACK)
+            lastEventTime = System.currentTimeMillis()
+            showUnifiedNotification(mApp,
+                NOTI_ID_BACK,
+                mApp.getString(listAllTitle.random()),
+                mApp.getString(listAllContent.random()))
         }
     }
 
-    fun showUnifiedNotification(context: Context, notificationId: Int, title: String, desc: String): Job {
+    fun showUnifiedNotification(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        desc: String,
+        includeMediaNotification: Boolean = true,
+    ): Job {
         val appContext = context.applicationContext
         return mainScope.launch {
-            runCatching {
-                val hasPermission = hasNotificationPermission(appContext)
-                showMediaNotificationNow(appContext, title, desc)
-                if (!notifPeriod.isShowNotif(notificationId, hasPermission)) return@launch
-                if (!hasPermission) return@launch
-                val now = System.currentTimeMillis()
-                if (lastShowNotifTime > 0L && now - lastShowNotifTime < 20_000L) return@launch
-                val notification = createLocalNotification(appContext, notificationId, title, desc)
-                if (postNotification(appContext, notificationId, notification)) {
-                    lastShowNotifTime = now
+            showUnifiedNotificationNow(appContext, notificationId, title, desc, includeMediaNotification)
+        }
+    }
+
+    private fun showUnifiedNotificationNow(
+        context: Context,
+        notificationId: Int,
+        title: String,
+        desc: String,
+        includeMediaNotification: Boolean,
+    ) {
+        if (isKRAndSam()) return
+        runCatching {
+            val hasPermission = hasNotificationPermission(context)
+            val now = System.currentTimeMillis()
+            if (lastShowNotifTime > 0L && now - lastShowNotifTime < 20_000L) return
+            if (includeMediaNotification) {
+                showMediaNotificationNow(context, title, desc)
+            }
+            if (!notifPeriod.isShowNotif(notificationId)) return
+            if (!hasPermission) return
+            val notification = createLocalNotification(context, notificationId, title, desc)
+            if (postNotification(context, notificationId, notification)) {
+                lastShowNotifTime = now
+                if (notificationId == NOTI_ID_AD_CLICK) {
+                    recordAdClickNotificationShown()
                 }
-            }.onFailure { logError("local notification error--->$it") }
+            }
+        }.onFailure { logError("local notification error--->$it") }
+    }
+
+    private fun canShowAdClickNotification(): Boolean {
+        resetAdClickNotificationCountIfNeeded()
+        return adClickNotificationCount < MAX_AD_CLICK_NOTIFICATIONS_PER_DAY
+    }
+
+    private fun recordAdClickNotificationShown() {
+        resetAdClickNotificationCountIfNeeded()
+        adClickNotificationCount++
+    }
+
+    private fun resetAdClickNotificationCountIfNeeded() {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        if (adClickNotificationDate != today) {
+            adClickNotificationDate = today
+            adClickNotificationCount = 0
         }
     }
 
@@ -505,9 +576,8 @@ object NotificationHelper {
         val smallView = RemoteViews(context.packageName, R.layout.layout_notification_small).apply {
             setTextViewText(R.id.tv_title, title)
         }
-        val centerView = RemoteViews(context.packageName, R.layout.layout_notif_center).apply {
+        val centerView = RemoteViews(context.packageName, arrayListOf(R.layout.layout_notif_center, R.layout.layout_notification_center).random()).apply {
             setTextViewText(R.id.tv_title, title)
-            setTextViewText(R.id.tv_des, desc)
         }
         val bigView = RemoteViews(context.packageName, R.layout.layout_notification_big).apply {
             setTextViewText(R.id.tv_des, desc)
@@ -547,8 +617,7 @@ object NotificationHelper {
     private fun showMediaNotificationNow(context: Context, title: String, desc: String) {
         runCatching {
             logError("showMediaNotificationNow $title")
-            val hasPermission = hasNotificationPermission(context) && hasMediaNotification(context)
-            if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA, hasPermission)) return
+            if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA)) return
             val channelId = initMediaNotificationChannel(context, isShowN = !isInApp)
             val pendingIntent = getPendingI(context, NOTI_ID_MEDIA)
             val builder = NotificationCompat.Builder(context, channelId).setSmallIcon(R.drawable.ic_notification_app)

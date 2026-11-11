@@ -55,6 +55,8 @@ class LoadingViewModel : ViewModel() {
                         if (isFirstGoLoadingPage) {
                             localEvent("first_ad_show")
                         }
+                        AdUtils.preloadUnlock()
+                        AdUtils.preloadReward()
                         AdUtils.showLaunchAd(activity, onAdDismissed = {
                             AdUtils.preloadUnlock()
                             AdUtils.preloadReward()

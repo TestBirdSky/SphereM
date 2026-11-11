@@ -95,6 +95,14 @@
     <string name="back_tips_desc">Stay with us and get %s bonus instantly!</string>
     <string name="back_tips_exit">Leave Anyway</string>
     <string name="back_tips_stay">Stay &amp; Get %s</string>
+    <string name="back_recommend_title">You Might Also Like</string>
+    <string name="play_now">Play Now</string>
+    <string name="drama_ongoing">Ongoing</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Search dramas</string>
+    <string name="search_history">Search History</string>
+    <string name="search_hot_picks">Hot Picks</string>
+    <string name="search_no_result">No dramas found. Try another keyword.</string>
     <string name="congratulate">Congratulate</string>
     <string name="withdrawal_progress">Withdrawal Progress</string>
     <string name="withdraw_tips">Only %s more to withdraw! Act fast!</string>

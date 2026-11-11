@@ -82,6 +82,13 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".activity.SearchActivity"
+            android:configChanges="keyboardHidden|screenSize|orientation"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize|stateVisible" />
+
+        <activity
             android:name=".activity.DramaHistoryActivity"
             android:configChanges="keyboardHidden|screenSize|orientation"
             android:launchMode="singleTop"
@@ -121,7 +128,12 @@
 
         <service
             android:name="com.sphere.shortvideos.service.SphereService"
-            android:foregroundServiceType="specialUse" />
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent notification that shows the user's real-time reward balance and provides quick access to the app." />
+        </service>
 
         <receiver
             android:name="com.sphere.shortvideos.SphereBroad"

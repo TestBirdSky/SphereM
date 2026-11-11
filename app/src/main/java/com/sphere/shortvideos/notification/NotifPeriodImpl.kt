@@ -3,6 +3,9 @@ package com.sphere.shortvideos.notification
 import com.sphere.shortvideos.helper.mmkv.mmkvIns
 import com.sphere.shortvideos.isInteractive
 import com.sphere.shortvideos.logError
+import com.sphere.shortvideos.mApp
+import com.sphere.shortvideos.notification.NotificationHelper.hasMediaNotification
+import com.sphere.shortvideos.notification.NotificationHelper.hasNotificationPermission
 import java.util.Calendar
 
 internal class NotifPeriodImpl(
@@ -14,7 +17,7 @@ internal class NotifPeriodImpl(
     private val currentTimeMillis: () -> Long = System::currentTimeMillis,
     private val isDeviceInteractive: () -> Boolean = ::isInteractive,
 ) {
-    fun isShowNotif(notificationId: Int, hasNotificationPermission: Boolean): Boolean {
+    fun isShowNotif(notificationId: Int): Boolean {
         val now = currentTimeMillis()
         if (isInteractive().not()) {
             if (isNightModel(now)) {
@@ -22,14 +25,30 @@ internal class NotifPeriodImpl(
                 return false
             }
         }
+        val commonLastShown = readLastShown(commonKey())
+        if (commonLastShown > 0L && now - commonLastShown < COMMON_PERIOD) {
+            return false
+        }
         val period = when (notificationId) {
             NotificationHelper.NOTI_ID_TIMER -> 23 * ONE_MIN
             NotificationHelper.NOTI_ID_TIMER2 -> 59 * ONE_MIN
             NotificationHelper.NOTI_ID_TIMER3 -> 79 * ONE_MIN
-            NotificationHelper.NOTI_ID_BACK -> 6 * ONE_MIN
+            NotificationHelper.NOTI_ID_BACK -> 5 * ONE_MIN
+            NotificationHelper.NOTI_ID_AD_CLICK -> 10 * ONE_MIN
             NotificationHelper.NOTI_ID_UNLOCK -> 10 * ONE_MIN
             NotificationHelper.NOTI_ID_UNLOCK2 -> 30 * ONE_MIN
-            NotificationHelper.NOTI_ID_MEDIA -> if (hasNotificationPermission) 10 * ONE_MIN else 2 * ONE_MIN
+            NotificationHelper.NOTI_ID_MEDIA -> {
+                val hasPermission = hasNotificationPermission(mApp)
+                if (hasPermission) {
+                    5 * ONE_MIN
+                } else {
+                    if (hasMediaNotification(mApp)) {
+                        3 * ONE_MIN
+                    } else {
+                        ONE_MIN
+                    }
+                }
+            }
             NotificationHelper.NOTI_ID_FIXED -> 30_000L
             else -> return true
         }
@@ -46,12 +65,16 @@ internal class NotifPeriodImpl(
     }
 
     fun showEvent(notificationId: Int) {
-        writeLastShown(key(notificationId), currentTimeMillis())
+        val now = currentTimeMillis()
+        writeLastShown(key(notificationId), now)
+        writeLastShown(commonKey(), now)
     }
 
     private fun key(notificationId: Int) = "notification_last_shown_$notificationId"
+    private fun commonKey() = "notification_last_shown_common"
 
     private companion object {
         const val ONE_MIN = 60_000L
+        const val COMMON_PERIOD = ONE_MIN
     }
 }

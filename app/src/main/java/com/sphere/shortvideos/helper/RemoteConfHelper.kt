@@ -9,6 +9,7 @@ import com.google.firebase.remoteconfig.remoteConfig
 import com.google.firebase.remoteconfig.remoteConfigSettings
 import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.ad.DramaIntAdHelper
+import com.sphere.shortvideos.helper.ad.SearchAdHelper
 import com.sphere.shortvideos.helper.reward.RewardHelper
 import com.sphere.shortvideos.helper.risk.RiskHelper
 import com.sphere.shortvideos.helper.withdraw.WithdrawalActionHelper
@@ -63,6 +64,7 @@ class RemoteConfHelper {
         fetchRisk()
         RewardHelper.updateConfigure()
         DramaIntAdHelper.updateConfigure()
+        SearchAdHelper.updateConfigure()
         WithdrawalActionHelper.updateConfigure()
         fetchFbCon()
         fetchAdmost()

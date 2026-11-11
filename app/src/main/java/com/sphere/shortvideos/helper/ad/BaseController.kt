@@ -36,6 +36,7 @@ import com.sphere.shortvideos.helper.withdraw.WithdrawalActionHelper
 import com.sphere.shortvideos.isDebugMode
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.mApp
+import com.sphere.shortvideos.notification.NotificationHelper
 import com.thinkup.core.api.TUAdInfo
 import com.thinkup.splashad.api.TUSplashAdEZListener
 import com.thinkup.splashad.api.TUSplashAdExtraInfo
@@ -218,6 +219,10 @@ class AdmobFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                     }
 
                     override fun onAdDismissedFullScreenContent() = onAdDismissed(activity, onDismissed)
+
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
                 }
                 ad.fullScreenContentCallback = callback
                 ad.setOnPaidEventListener { value: AdValue ->
@@ -240,6 +245,10 @@ class AdmobFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                     }
 
                     override fun onAdDismissedFullScreenContent() = onAdDismissed(activity, onDismissed)
+
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
                 }
                 ad.fullScreenContentCallback = callback
                 ad.setOnPaidEventListener { value: AdValue ->
@@ -262,6 +271,10 @@ class AdmobFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                     }
 
                     override fun onAdDismissedFullScreenContent() = onAdDismissed(activity, onDismissed)
+
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
                 }
                 ad.fullScreenContentCallback = callback
                 ad.setOnPaidEventListener { value: AdValue ->
@@ -430,7 +443,9 @@ class ToponFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                         }
                     }
 
-                    override fun onAdClick(p0: TUAdInfo?) {}
+                    override fun onAdClick(p0: TUAdInfo?) {
+                        NotificationHelper.onAdClick()
+                    }
                     override fun onAdDismiss(p0: TUAdInfo?, p1: TUSplashAdExtraInfo?) {
                         onAdDismissed(activity, onDismissed)
                     }
@@ -453,7 +468,9 @@ class ToponFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                         }
                     }
 
-                    override fun onInterstitialAdClicked(p0: TUAdInfo?) {}
+                    override fun onInterstitialAdClicked(p0: TUAdInfo?) {
+                        NotificationHelper.onAdClick()
+                    }
 
                     override fun onInterstitialAdClose(p0: TUAdInfo?) {
                         onAdDismissed(activity, onDismissed)
@@ -493,7 +510,9 @@ class ToponFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(pos
                         onAdDismissed(activity, onDismissed)
                     }
 
-                    override fun onRewardedVideoAdPlayClicked(p0: TUAdInfo?) {}
+                    override fun onRewardedVideoAdPlayClicked(p0: TUAdInfo?) {
+                        NotificationHelper.onAdClick()
+                    }
 
                     override fun onReward(p0: TUAdInfo?) {
                         onUserEarnedReward?.invoke()
@@ -804,6 +823,10 @@ class PangleFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(po
                     return
                 }
                 ad.setAdInteractionCallback(object : PAGAppOpenAdInteractionCallback() {
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
+
                     override fun onAdShowed() {
                         onAdShowed()
                         showAdEvent(ad)
@@ -833,6 +856,10 @@ class PangleFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(po
                     return
                 }
                 ad.setAdInteractionCallback(object : PAGInterstitialAdInteractionCallback() {
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
+
                     override fun onAdShowed() {
                         onAdShowed()
                         showAdEvent(ad)
@@ -862,6 +889,10 @@ class PangleFullAd(position: AdPosition, adBean: AdItemBean) : BaseController(po
                     return
                 }
                 ad.setAdInteractionCallback(object : PAGRewardedAdInteractionCallback() {
+                    override fun onAdClicked() {
+                        NotificationHelper.onAdClick()
+                    }
+
                     override fun onAdShowed() {
                         onAdShowed()
                         showAdEvent(ad)

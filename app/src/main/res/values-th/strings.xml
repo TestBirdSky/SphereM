@@ -96,6 +96,14 @@
     <string name="back_tips_desc">อยู่กับเราแล้วรับโบนัส %s ทันที!</string>
     <string name="back_tips_exit">ออกอยู่ดี</string>
     <string name="back_tips_stay">อยู่ต่อแล้วรับ %s</string>
+    <string name="back_recommend_title">คุณอาจชอบเรื่องนี้</string>
+    <string name="play_now">ดูเลย</string>
+    <string name="drama_ongoing">กำลังอัปเดต</string>
+    <string name="search">ค้นหา</string>
+    <string name="search_hint">ค้นหาละคร</string>
+    <string name="search_history">ประวัติการค้นหา</string>
+    <string name="search_hot_picks">ยอดนิยม</string>
+    <string name="search_no_result">ไม่พบละคร ลองใช้คำอื่น</string>
     <string name="congratulate">ยินดีด้วย</string>
     <string name="withdrawal_progress">ความคืบหน้าการถอน</string>
     <string name="withdraw_tips">อีกแค่ %s ก็ถอนได้! รีบเลย!</string>

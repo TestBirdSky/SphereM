@@ -62,6 +62,9 @@ class FbAndAdjustHelper {
         }
 
         localEvent("adjust_req")
+        config.enableDeviceIdsReadingOnce()
+        config.enableSendingInBackground()
+        config.disableAppSetIdReading()
         Adjust.initSdk(config)
     }
 

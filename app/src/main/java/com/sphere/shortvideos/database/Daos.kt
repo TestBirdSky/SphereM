@@ -20,6 +20,9 @@ interface DramaHistoryDao {
     @Query("SELECT * FROM drama_history_table ORDER BY lastWatchTime DESC")
     fun getAll(): Flow<List<DramaHistoryEntity>>
 
+    @Query("SELECT dramaId FROM drama_history_table WHERE lastWatchTime >= :since")
+    suspend fun getDramaIdsWatchedSince(since: Long): List<String>
+
     @Delete
     suspend fun delete(data: DramaHistoryEntity)
 }

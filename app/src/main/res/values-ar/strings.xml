@@ -96,6 +96,14 @@
     <string name="back_tips_desc">ابقَ معنا واحصل فورًا على مكافأة %s!</string>
     <string name="back_tips_exit">مغادرة على أي حال</string>
     <string name="back_tips_stay">ابقَ واحصل على %s</string>
+    <string name="back_recommend_title">قد يعجبك أيضًا</string>
+    <string name="play_now">شاهد الآن</string>
+    <string name="drama_ongoing">مستمر</string>
+    <string name="search">بحث</string>
+    <string name="search_hint">ابحث عن المسلسلات</string>
+    <string name="search_history">سجل البحث</string>
+    <string name="search_hot_picks">الأكثر رواجًا</string>
+    <string name="search_no_result">لم يتم العثور على مسلسلات. جرّب كلمة أخرى.</string>
     <string name="congratulate">تهانينا</string>
     <string name="withdrawal_progress">تقدّم السحب</string>
     <string name="withdraw_tips">متبقٍ فقط %s للسحب! أسرع!</string>

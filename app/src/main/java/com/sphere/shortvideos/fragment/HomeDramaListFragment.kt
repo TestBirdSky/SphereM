@@ -152,6 +152,8 @@ class HomeDramaListFragment : GenericFragment<FragmentHomeDramaListBinding>() {
             val item = data[holder.layoutPosition]
             holder.viewbinding.apply {
                 Glide.with(context).load(item.coverImage)
+                    .placeholder(R.drawable.bg_drama_cover_placeholder)
+                    .error(R.drawable.bg_drama_cover_placeholder)
                     .transform(CenterCrop(), RoundedCorners(context.dp2Px(10))).into(imageCover)
                 textEps.text = "Eps.${item.total}"
                 textName.text = item.title ?: ""

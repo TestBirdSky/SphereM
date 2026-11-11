@@ -3,6 +3,7 @@ package com.sphere.shortvideos.fragment
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -10,15 +11,21 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.bytedance.sdk.shortplay.api.PSSDK
 import com.bytedance.sdk.shortplay.api.ShortPlay.ShortPlayCategory
 import com.google.android.material.tabs.TabLayoutMediator
+import com.sphere.shortvideos.GlobalConstants
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.PangleDramaPlayActivity
+import com.sphere.shortvideos.activity.SearchActivity
 import com.sphere.shortvideos.baseui.GenericFragment
 import com.sphere.shortvideos.view.initView
 import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentHomeBinding
+import com.sphere.shortvideos.helper.DramaRecommendPool
 import com.sphere.shortvideos.helper.localEvent
+import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.vm.MainViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -37,6 +44,7 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
         }
     }
     private var isInitCategory: Boolean = false
+    private var bannerJob: Job? = null
 
     override fun bindView(inflater: LayoutInflater, container: ViewGroup?) =
         run { FragmentHomeBinding.inflate(inflater, container, false) }
@@ -54,12 +62,57 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
             tab.text = categories.getOrNull(position)?.name ?: ""
         }.attach()
         registerLiveData() //        loadData()
+        initFloatingHeader()
+        binding.btnSearch.setOnClickListener {
+            localEvent("home_search_c")
+            requireContext().nextView<SearchActivity>()
+        }
+        binding.bannerView.onItemClick = { item, position ->
+            localEvent("home_banner_click", hashMapOf("name" to item.title, "id" to item.id, "position" to position))
+            requireContext().nextView<PangleDramaPlayActivity> {
+                putExtra(GlobalConstants.EXTRA_KEY_SHORT_PLAY, item)
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
         loadData()
+        loadBanner()
+        binding.bannerView.startAutoPlay()
         localEvent("list_page")
+    }
+
+    override fun onPause() {
+        super.onPause()
+        binding.bannerView.stopAutoPlay()
+    }
+
+    private fun initFloatingHeader() {
+        binding.layoutHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val headerHeight = bottom - top
+            if (binding.layoutCollapse.minimumHeight == headerHeight) return@addOnLayoutChangeListener
+            binding.layoutCollapse.post {
+                binding.layoutCollapse.setPadding(0, headerHeight, 0, 0)
+                binding.layoutCollapse.minimumHeight = headerHeight
+            }
+        }
+        binding.appBar.addOnOffsetChangedListener { _, verticalOffset ->
+            val range = binding.layoutCollapse.height - binding.layoutCollapse.minimumHeight
+            val fraction = if (range > 0) (-verticalOffset / range.toFloat()).coerceIn(0f, 1f) else 0f
+            binding.bannerView.alpha = 1f - fraction
+        }
+    }
+
+    private fun loadBanner() {
+        if (binding.bannerView.hasData() || bannerJob?.isActive == true) return
+        bannerJob = viewLifecycleOwner.lifecycleScope.launch {
+            val list = DramaRecommendPool.pickBanner()
+            if (list.isEmpty()) return@launch
+            binding.bannerView.isVisible = true
+            binding.bannerView.submit(list)
+            localEvent("home_banner_show")
+        }
     }
 
     @SuppressLint("NotifyDataSetChanged")

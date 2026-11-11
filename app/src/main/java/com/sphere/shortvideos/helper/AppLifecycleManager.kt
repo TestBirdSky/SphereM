@@ -26,7 +26,7 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
     private var foregroundCounts = 0
     private var foregroundStartMs: Long = 0L
 
-    var onDelayOnBackTime = if (MMKVRepository.isBuyUser) 1000L else 3_000L
+    var onDelayOnBackTime = 3_000L
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         synchronized(activityList) { activityList.add(activity) }

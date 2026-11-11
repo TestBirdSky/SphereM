@@ -95,6 +95,14 @@
     <string name="back_tips_desc">¡Quédate con nosotros y recibe al instante un bono de %s!</string>
     <string name="back_tips_exit">Salir de todos modos</string>
     <string name="back_tips_stay">Quedarse y obtener %s</string>
+    <string name="back_recommend_title">También te puede gustar</string>
+    <string name="play_now">Ver ahora</string>
+    <string name="drama_ongoing">En emisión</string>
+    <string name="search">Buscar</string>
+    <string name="search_hint">Buscar dramas</string>
+    <string name="search_history">Historial de búsqueda</string>
+    <string name="search_hot_picks">Lo más popular</string>
+    <string name="search_no_result">No se encontraron dramas. Prueba con otra palabra.</string>
     <string name="congratulate">Felicidades</string>
     <string name="withdrawal_progress">Progreso de retiro</string>
     <string name="withdraw_tips">¡Solo faltan %s para retirar! ¡Aprovéchalo!</string>

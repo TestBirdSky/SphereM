@@ -98,6 +98,14 @@
     <string name="back_tips_desc">Tetap bersama kami dan dapatkan %s bonus secara instan!</string>
     <string name="back_tips_exit">Tetap Keluar</string>
     <string name="back_tips_stay">Tetap &amp; Dapatkan %s</string>
+    <string name="back_recommend_title">Mungkin Kamu Juga Suka</string>
+    <string name="play_now">Tonton Sekarang</string>
+    <string name="drama_ongoing">Berlanjut</string>
+    <string name="search">Cari</string>
+    <string name="search_hint">Cari drama</string>
+    <string name="search_history">Riwayat Pencarian</string>
+    <string name="search_hot_picks">Pilihan Populer</string>
+    <string name="search_no_result">Drama tidak ditemukan. Coba kata kunci lain.</string>
     <string name="congratulate">Selamat</string>
     <string name="withdrawal_progress">Progres Penarikan</string>
     <string name="withdraw_tips">Hanya %s lagi untuk menarik! Cepat!</string>

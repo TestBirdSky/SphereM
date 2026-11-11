@@ -19,6 +19,7 @@ import com.tencent.mmkv.MMKV
 import com.thinkup.core.api.TUSDK
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -46,11 +47,10 @@ class App : Application() {
 
     private fun initBackgroundActive() {
         CoroutineScope(Dispatchers.IO).launch {
-            startFlowTicker(Random.nextLong(1000L, 10000L), 20 * 60000L).filter {
-                System.currentTimeMillis() - MMKVRepository.lastSessionActive >= (70 * 60000L)
-            }.collect {
+            delay(1000)
+            while (true) {
                 localEvent("active_back_session")
-                MMKVRepository.lastSessionActive = System.currentTimeMillis()
+                delay(60_000L * 15)
             }
         }
     }
@@ -65,11 +65,8 @@ class App : Application() {
 
     private fun initPSSDK() {
         val builder = PSSDK.Config.Builder()
-        builder.appId("8403349")
-            .vodAppId("713016")
-            .securityKey("edd282c3e2fe35a6f305c508e8ec79d5")
-            .licenseAssertPath("l-1237-ch-vod-a-713016.lic")
-            .debug(isDebugMode)
+        builder.appId("8403349").vodAppId("713016").securityKey("edd282c3e2fe35a6f305c508e8ec79d5")
+            .licenseAssertPath("l-1237-ch-vod-a-713016.lic").debug(isDebugMode)
         PSSDK.init(this, builder.build()) { success, errorInfo ->
             logError("onInitFinished() called with: success = [$success], errorInfo = [$errorInfo]")
         }
@@ -77,12 +74,11 @@ class App : Application() {
         if (LauageTools.isCurrentLanguageInWhitelist().not()) {
             val l = listOf("en", "id", "in", "pt", "th", "es")
             PSSDK.setContentLanguages(l)
-        }
-//        else {
-//            val str = LauageTools.getMyLanguage()
-//            logError("getMyLanguage-->$str")
-//            PSSDK.setContentLanguages(listOf(str,"en"))
-//        }
+        } //        else {
+        //            val str = LauageTools.getMyLanguage()
+        //            logError("getMyLanguage-->$str")
+        //            PSSDK.setContentLanguages(listOf(str,"en"))
+        //        }
     }
 
     override fun onTerminate() {

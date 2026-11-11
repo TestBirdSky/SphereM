@@ -9,7 +9,8 @@
     <ImageView
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:src="@drawable/ic_notification_small_app_icon" />
+        android:scaleType="centerInside"
+        android:src="@drawable/bg_notification_small_app_icon" />
 
     <TextView
         android:id="@+id/tv_title"
@@ -19,7 +20,7 @@
         android:gravity="center|start"
         android:paddingHorizontal="6dp"
         android:textColor="#2B1962"
-        android:textSize="14sp"
+        android:textSize="15sp"
         android:textStyle="bold"
         tools:text="xxxxxxxxxxxxxxxxxxxx" />
 

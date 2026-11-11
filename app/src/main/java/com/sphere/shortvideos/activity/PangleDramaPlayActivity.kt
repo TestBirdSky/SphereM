@@ -9,6 +9,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.SeekBar
 import androidx.core.content.ContextCompat
+import androidx.core.os.BundleCompat
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -28,15 +29,18 @@ import com.sphere.shortvideos.database.DramaCollectEntity
 import com.sphere.shortvideos.database.DramaEpisodeEntity
 import com.sphere.shortvideos.database.DramaHistoryEntity
 import com.sphere.shortvideos.databinding.ActivityDramaPlayPangleBinding
+import com.sphere.shortvideos.dialogs.BackRecommendDialogFragment
 import com.sphere.shortvideos.dialogs.TaskInfoDialogFragment
 import com.sphere.shortvideos.dialogs.showIndexSelectorDialog
 import com.sphere.shortvideos.helper.DialogFragmentDisplayHelper
+import com.sphere.shortvideos.helper.DramaRecommendPool
 import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.helper.HelperRewardShow.showBubbleTips
 import com.sphere.shortvideos.helper.MoneyCacheHelper
 import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.logError
+import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.showToast
 import com.sphere.shortvideos.toJson
 import com.sphere.shortvideos.unlockIndex
@@ -78,6 +82,7 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
     private var dialogNum = 0
     private var pageResumeAtMs: Long = 0L
     private val completedEpisodes70 = mutableSetOf<Int>()
+    private var isCheckingBackRecommend = false
 
     private val dialogLifecycleCallbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentCreated(fm: FragmentManager, f: Fragment, savedInstanceState: Bundle?) {
@@ -117,6 +122,13 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         initSeekbarAnim()
         bindClick()
         supportFragmentManager.registerFragmentLifecycleCallbacks(dialogLifecycleCallbacks, true)
+        DramaRecommendPool.prefetch()
+        supportFragmentManager.setFragmentResultListener(BackRecommendDialogFragment.REQUEST_KEY, this) { _, result ->
+            val target = BundleCompat.getParcelable(result, BackRecommendDialogFragment.RESULT_SHORT_PLAY, ShortPlay::class.java)
+            // singleTop：必须先 finish，否则 startActivity 会复用当前页走 onNewIntent
+            finish()
+            target?.let { nextView<PangleDramaPlayActivity> { putExtra(GlobalConstants.EXTRA_KEY_SHORT_PLAY, it) } }
+        }
         lifecycleScope.launch(Dispatchers.Main) {
             AdUtils.preloadUnlock()
             AdUtils.preloadReward()
@@ -518,6 +530,23 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
     private fun reStartPlay() {
         if (getActivityState() && dialogNum <= 0) {
             detailFragment?.startPlay()
+        }
+    }
+
+    override fun onBackActioned() {
+        if (isCheckingBackRecommend) return
+        val current = shortPlay ?: return finish()
+        if (supportFragmentManager.findFragmentByTag(BackRecommendDialogFragment.TAG) != null) return
+        isCheckingBackRecommend = true
+        lifecycleScope.launch(Dispatchers.Main) {
+            val list = DramaRecommendPool.pickBackRecommend(current.id)
+            isCheckingBackRecommend = false
+            if (isFinishing || isDestroyed) return@launch
+            if (list.isEmpty() || supportFragmentManager.isStateSaved) {
+                finish()
+            } else {
+                BackRecommendDialogFragment.newInstance(list).show(supportFragmentManager, BackRecommendDialogFragment.TAG)
+            }
         }
     }
 

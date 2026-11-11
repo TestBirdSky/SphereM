@@ -21,45 +21,19 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center|start"
-            android:singleLine="true"
             android:textColor="@color/black"
-            android:textSize="14sp"
+            android:textSize="16sp"
             android:textStyle="bold"
             tools:text="xxxxxxxxxxxxxxxxxxxx" />
 
-        <TextView
-            android:id="@+id/tv_des"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center|start"
-            android:textColor="@color/black"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            tools:text="xxxxxxxxxxxxxxxxxxxx" />
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="80dp"
-        android:layout_height="40dp"
-        android:layout_marginHorizontal="6dp">
-
-        <ImageView
-            android:id="@+id/iv_action_bg"
-            android:layout_width="80dp"
-            android:layout_height="36dp"
-            android:layout_gravity="center"
-            android:src="@drawable/bg_anim_small" />
-
-        <TextView
-            android:id="@+id/action"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:text="@string/start"
-            android:textColor="@color/white"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-    </FrameLayout>
+    <ImageView
+        android:layout_width="60dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:layout_marginEnd="4dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/bg_notification_small_app_icon" />
 
 </LinearLayout>

@@ -153,7 +153,7 @@ object RiskHelper {
 
     fun eventSession(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
-            delay(1000)
+            delay(5000)
             localEvent("session_custom",
                 hashMapOf(
                     "vpn" to if (checkVpn(context)) 1 else 0,
@@ -186,6 +186,16 @@ object RiskHelper {
         }
         if (MMKVRepository.isBuyUser.not()) return true
         return checkRoot() || checkDeveloperMode(mApp)
+    }
+
+    /** 在 [isDoLimit] 基础上追加 IP 风险检测 */
+    fun isDoLimitWithIp(): Boolean {
+        if (isDoLimit()) return true
+        if (checkIpRisk()) {
+            logError("ip limit")
+            return true
+        }
+        return false
     }
 
     /**

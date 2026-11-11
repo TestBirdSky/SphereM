@@ -30,6 +30,7 @@ import com.sphere.shortvideos.helper.DialogFragmentDisplayHelper
 import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository
+import com.sphere.shortvideos.helper.permission.NotificationPermissionEventReporter
 import com.sphere.shortvideos.helper.permission.PermissionHelper
 import com.sphere.shortvideos.helper.permission.PostPermission
 import com.sphere.shortvideos.logError
@@ -44,6 +45,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     private var moneyGe = -1.0
     private val startForResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (PermissionHelper.areNotificationsEnabled(this)) {
+            NotificationPermissionEventReporter.postPermissionGranted()
             if (moneyGe > 0) {
                 HelperRewardShow.addMoneyNotExChangeFlyAnim(moneyGe, 500)
             }
@@ -173,6 +175,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
                 val notificationDialogFragment = OpenNotificationDialogFragment()
                 notificationDialogFragment.onClaim = {
                     moneyGe = it
+                    NotificationPermissionEventReporter.postPermissionView()
                     startForResult.launch(GoSettingAndCheckActivity.fetchIntent(activity, 0))
                 }
                 notificationDialogFragment.show(supportFragmentManager, "")
@@ -220,7 +223,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         val notificationId = intent.getIntExtra(NotificationHelper.NOTIFICATION_ID_KEY, -1)
         if (notificationId != -1) {
             binding.bottomNav.selectedItemId = when (notificationId) {
-                NotificationHelper.NOTI_ID_FIXED -> R.id.tab_wallet
+                NotificationHelper.NOTI_ID_FIXED -> R.id.tab_video
                 else -> R.id.tab_video
             }
         }
