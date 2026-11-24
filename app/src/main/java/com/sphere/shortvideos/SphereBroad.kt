@@ -12,10 +12,11 @@ import com.sphere.shortvideos.notification.NotificationHelper
 class SphereBroad : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
         val appContext = context?.applicationContext ?: return
+        logError("SphereBroad-->${intent?.action}")
         runCatching {
             when (intent?.action) {
                 Intent.ACTION_BOOT_COMPLETED -> {
-                    DramaWorker.openMe(appContext)
+                    NotificationHelper.showOrUpdateNotifFix(appContext)
                 }
             }
         }

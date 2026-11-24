@@ -7,6 +7,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.messaging.messaging
 import com.sphere.shortvideos.helper.mmkv.MMKVData
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository.getFirstsCountry
+import com.sphere.shortvideos.isDebugMode
+import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.notification.NotificationHelper
 import java.nio.charset.StandardCharsets
 
@@ -24,6 +26,13 @@ object AppHelper {
     var isIceLuncher = true
 
     fun registerInfo(context: Context) {
+//        if (isDebugMode) {
+//            Firebase.messaging.subscribeToTopic("test_topic").addOnFailureListener {
+//                logError("registerInfo-->$it")
+//            }.addOnSuccessListener {
+//                logError("registerInfo-->success")
+//            }
+//        }
         if (LauageTools.isIndonesia()) {
             topicId.forEach {
                 register(it)

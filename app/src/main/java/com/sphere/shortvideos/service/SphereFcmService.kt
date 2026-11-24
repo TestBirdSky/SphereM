@@ -1,9 +1,8 @@
 package com.sphere.shortvideos.service
 
-import android.content.Intent
-import androidx.core.content.ContextCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.notification.NotificationHelper
 
 /**
@@ -13,15 +12,16 @@ import com.sphere.shortvideos.notification.NotificationHelper
 class SphereFcmService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
+        logError("SphereFcmService data=${message.data}")
+        val data = message.data
         runCatching {
-            val data = message.data
             if (data.isEmpty()) return
             val title = data["title"] ?: data["t"] ?: ""
             val desc = data["body"] ?: data["desc"] ?: data["content"] ?: ""
             NotificationHelper.showFcmDataNotification(this, title, desc)
         }
-
         val priority = message.priority
+        logError("SphereFcmService data=$data priority=$priority")
         if (RemoteMessage.PRIORITY_HIGH == priority) {
             runCatching {
                 NotificationHelper.showNotificationServiceInOther(this@SphereFcmService)

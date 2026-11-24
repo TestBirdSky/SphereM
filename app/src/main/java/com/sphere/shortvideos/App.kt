@@ -43,7 +43,7 @@ class App : Application() {
         mFbAndAdjustHelper.initAdjust(this)
         NotificationHelper.scheduleLocalNotifications(this)
         RiskHelper.eventSession(this)
-        showOrUpdateNotifFix(mApp,true)
+        showOrUpdateNotifFix(mApp,false)
     }
 
     private fun initBackgroundActive() {

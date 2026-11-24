@@ -63,9 +63,13 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
         }
     }
 
+    private var time = 0L
     override fun onActivityResumed(activity: Activity) {
         Adjust.onResume()
-        NotificationHelper.showOrUpdateNotifFix(activity, true)
+        if (System.currentTimeMillis() - time > 60_000) {
+            time = System.currentTimeMillis()
+            NotificationHelper.showOrUpdateNotifFix(activity, true)
+        }
     }
 
     override fun onActivityPaused(activity: Activity) {

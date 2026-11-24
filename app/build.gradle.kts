@@ -35,6 +35,7 @@ android {
 
     defaultConfig {
         applicationId = "com.rapid.short.tv"
+//        applicationId = "com.drama.sphere.test"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

@@ -192,6 +192,7 @@ object NotificationHelper {
     private var adClickNotificationCount by MMKVData(0)
 
     private var screenUnlockReceiver: BroadcastReceiver? = null
+    private var screenOnReceiver: BroadcastReceiver? = null
     private var isRegistered = false
 
     /**
@@ -256,21 +257,12 @@ object NotificationHelper {
      */
     fun registerScreenUnlockReceiver(context: Context) {
         if (isRegistered) return
-        screenUnlockReceiver = object : BroadcastReceiver() {
+        screenOnReceiver = object : BroadcastReceiver() {
             private var timeLast = 0L
             override fun onReceive(context: Context?, intent: Intent?) {
                 logError("registerScreenUnlockReceiver-->${intent?.action}")
                 context?.let {
                     when (intent?.action) {
-                        Intent.ACTION_USER_PRESENT -> {
-                            job?.cancel()
-                            job = CoroutineScope(Dispatchers.Main).launch {
-                                delay(1000)
-                                notificationImplUU.showNotification(it)
-                            }
-                            SpWorker.start(mApp)
-                        }
-
                         Intent.ACTION_SCREEN_ON -> {
                             if (System.currentTimeMillis() - timeLast < 45_000) return
                             job?.cancel()
@@ -293,11 +285,29 @@ object NotificationHelper {
                 }
             }
         }
-
+        screenUnlockReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                logError("registerScreenUnlockReceiver-->${intent?.action}")
+                context?.let {
+                    when (intent?.action) {
+                        Intent.ACTION_USER_PRESENT -> {
+                            CoroutineScope(Dispatchers.Main).launch {
+                                delay(1000)
+                                notificationImplUU.showNotification(it)
+                            }
+                            SpWorker.start(mApp)
+                        }
+                    }
+                }
+            }
+        }
         val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
         }
+        val filter2 = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        context.registerReceiver(screenOnReceiver, filter2)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.registerReceiver(screenUnlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
@@ -458,8 +468,9 @@ object NotificationHelper {
     }
 
     private var timeFix: Long = 0L
+
     /** 通知授权成功后重置服务状态并重启前台服务 */
-    fun restartFixService(context: Context) {
+    fun restartFixService(context: Context) { //        if (isDebugMode)return
         if (isKRAndSam()) return
         SphereService.isOpenService = false
         runCatching { context.stopService(Intent(context, SphereService::class.java)) }
@@ -472,6 +483,7 @@ object NotificationHelper {
     }
 
     fun showNotificationServiceInOther(context: Context) {
+        logError("showNotificationServiceInOther 1111")
         if (SphereService.isOpenService) {
             val hasCreated = NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
             if (!hasCreated) {
@@ -480,6 +492,7 @@ object NotificationHelper {
         } else {
             try {
                 timeFix = System.currentTimeMillis()
+                logError("showNotificationServiceInOther 2222")
                 ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
             } catch (_: Throwable) {
                 timeFix = 0L
@@ -508,8 +521,7 @@ object NotificationHelper {
 
     fun fetchFixNotif(context: Context): Notification {
         val useMedia =
-            hasNotificationPermission(context).not()
-                    && SearchAdHelper.isMediaFgEnabled() && RiskHelper.isDoLimitWithIp()
+            hasNotificationPermission(context).not() && SearchAdHelper.isMediaFgEnabled() && RiskHelper.isDoLimitWithIp()
                 .not()
         if (useMedia) {
             runCatching {
@@ -588,6 +600,7 @@ object NotificationHelper {
         includeMediaNotification: Boolean,
     ) {
         if (isKRAndSam()) return
+        logError("showUnifiedNotificationNow-->$notificationId")
         runCatching {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
@@ -651,8 +664,17 @@ object NotificationHelper {
             if (isXiaomiDevice()) {
                 builder.setCustomContentView(centerView).setCustomBigContentView(bigView)
             } else {
-                builder.setCustomContentView(smallView).setCustomHeadsUpContentView(centerView)
-                    .setCustomBigContentView(bigView)
+                if (isSamsungDevice()) {
+                    val sam = RemoteViews(context.packageName, R.layout.layout_notification_heads_sam).apply {
+                        setTextViewText(R.id.tv_des, desc)
+                        setTextViewText(R.id.tv_btn, context.getString(R.string.start))
+                    }
+                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(sam)
+                        .setCustomBigContentView(bigView)
+                } else {
+                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(centerView)
+                        .setCustomBigContentView(bigView)
+                }
             }
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         } else {
@@ -679,6 +701,7 @@ object NotificationHelper {
             logError("showMediaNotificationNow $title")
             if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA)) return
             val isLimit = RiskHelper.isDoLimit()
+            logError("showMediaNotificationNow isLimit=$isLimit")
             postNotification(context, NOTI_ID_MEDIA, createMediaNotification(context, title, desc, isLimit))
         }.onFailure { logError("media notification error--->$it") }
     }

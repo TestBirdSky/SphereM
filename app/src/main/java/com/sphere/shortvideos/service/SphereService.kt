@@ -3,7 +3,9 @@ package com.sphere.shortvideos.service
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import com.sphere.shortvideos.activity.LoadingActivity
 import com.sphere.shortvideos.logError
+import com.sphere.shortvideos.mApp
 import com.sphere.shortvideos.notification.NotificationHelper
 
 /**
@@ -29,6 +31,7 @@ class SphereService : Service() {
                 logError("onStartCommand-->") // Android 要求：通过 startForegroundService 启动后，必须在 5s 内调用 startForeground
                 val notification = NotificationHelper.fetchFixNotif(this)
                 startForeground(NotificationHelper.NOTI_ID_FIXED, notification)
+                logError("onStartCommand-->22222")
             } catch (t: Throwable) {
             }
         }

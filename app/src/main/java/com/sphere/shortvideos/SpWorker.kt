@@ -27,7 +27,7 @@ class SpWorker(val context: Context, params: WorkerParameters) : CoroutineWorker
     override suspend fun doWork(): Result {
         runCatching {
             delay(200)
-            NotificationHelper.showOrUpdateNotifFix(mApp,true)
+            NotificationHelper.showOrUpdateNotifFix(mApp,false)
         }
 
         return Result.success()
