@@ -208,6 +208,8 @@ class OwnForYouFragment : GenericFragment<FragmentPangleVideoContainerBinding>()
 
     private fun openEpisode(episode: Int, position: Long) {
         val card = cards.getOrNull(selected) ?: return
+        val playback = player ?: return
+        if (playback.pageIndex != selected || !playback.hasRenderedCurrentPage) return
         if (!isResume || navigating || guideVisible || main.shouldPauseVideoByDialog.value == true) return
         navigating = true
         syncPlay()

@@ -76,6 +76,7 @@ internal class OwnPlaybackPager(
     private var rendered = false
     private var initialPosition = 0L
     private var retryPosition = 0L
+    private var switchingPage = false
     private val positions = mutableMapOf<Int, Long>()
     private var preloadingItem: MediaItem? = null
     private var playingPreloadedItem: MediaItem? = null
@@ -86,6 +87,9 @@ internal class OwnPlaybackPager(
     val pageIndex: Int get() = active
     val isPlaying: Boolean get() = player.isPlaying
     val hasStreamError: Boolean get() = failed
+    val hasRenderedCurrentPage: Boolean
+        get() = rendered && !failed && active == pages.currentItem &&
+            pages.scrollState == ViewPager2.SCROLL_STATE_IDLE
     val ended: Boolean get() = player.playbackState == Player.STATE_ENDED
 
     private val pageCallback = object : ViewPager2.OnPageChangeCallback() {
@@ -263,8 +267,13 @@ internal class OwnPlaybackPager(
                 detach()
                 active = index
                 userPaused = false
-                onPage(index)
-                open(resumeAt)
+                switchingPage = true
+                try {
+                    onPage(index)
+                    open(resumeAt)
+                } finally {
+                    switchingPage = false
+                }
             }
             attachCurrent()
             syncPlay()
@@ -274,15 +283,15 @@ internal class OwnPlaybackPager(
     private fun open(resumeAt: Long) {
         player.pause()
         failed = false
-        rendered = false
         retryPosition = resumeAt
-        target?.binding?.poster?.isVisible = true
         choices = items[active].streams.playbackChoices(quality)
         nextChoice = 0
         prepareNext(resumeAt)
     }
 
     private fun prepareNext(resumeAt: Long) {
+        rendered = false
+        target?.binding?.poster?.isVisible = true
         val choice = choices.getOrNull(nextChoice++)
         if (choice == null) {
             failed = true
@@ -322,7 +331,8 @@ internal class OwnPlaybackPager(
         }.build()
 
     private fun syncPreload() {
-        if (released) return
+        // Page callbacks can change playback before the new page takes its preloaded source.
+        if (released || switchingPage) return
         val index = active + 1
         val nextItem = if (active >= 0 && positions[index].let { it == null || it == 0L }) {
             items.getOrNull(index)?.streams?.playbackChoices(quality)?.firstOrNull()?.mediaItem(index)

@@ -37,7 +37,7 @@ object HelperRewardShow {
     val showDialogType = MutableLiveData<Int>() //0 普通奖励看插屏 1 倍率玩法看激励广告
 
     private var lastShowTipsMoneyTime = System.currentTimeMillis()
-    private var showTipsPeriod = if (isDebugMode) 60000 else 60000 * 3
+    private var showTipsPeriod = /*if (isDebugMode) 60000 else*/ 60000 * 3
 
     val showBubbleTips = MutableLiveData<Triple<Int, Long, String>>() // 显示的词条 显示时间
     private val showDialogFetchMoney = MutableLiveData<Long>() // 显示的词条 显示时间

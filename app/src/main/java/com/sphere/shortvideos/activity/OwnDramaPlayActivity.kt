@@ -289,8 +289,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
     private fun renderInitialCover() {
         Glide.with(binding.ownInitialPoster)
             .load(initialCover)
-            .placeholder(R.drawable.bg_drama_cover_placeholder)
-            .error(R.drawable.bg_drama_cover_placeholder)
+            .placeholder(android.R.color.black)
+            .error(android.R.color.black)
             .into(binding.ownInitialPoster)
     }
 
