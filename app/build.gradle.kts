@@ -249,8 +249,8 @@ dependencies {
     implementation("com.pangle.global:dtexchange-adapter:8.4.7.0")
     implementation("com.pangle.global:bigo-adapter:6.0.0.0")
     implementation("com.pangle.global:mintegral-adapter:17.0.91.0")
-    implementation("com.pangle.global:chartboost-adapter:9.11.0.1")
-    implementation("com.pangle.global:inmobi-adapter:11.1.0.0")
+    implementation("com.pangle.global:chartboost-adapter:9.12.0.0")
+    implementation("com.pangle.global:inmobi-adapter:11.4.0.0")
 
 //    implementation("com.pangle.global:dtexchange-adapter:8.3.8.1")
 }
