@@ -16,6 +16,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.bumptech.glide.Glide
 import com.sphere.shortvideos.GlobalConstants
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.baseui.GenericBindActivity
@@ -75,6 +76,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
     private var pageResumeAtMs = 0L
     private var isCheckingBackRecommend = false
     private var backRecommendRequest: Deferred<List<OwnDramaCard>>? = null
+    private var initialFrameRendered = false
+    private var initialCover: String? = null
     private val lookup by lazy {
         val id = intent.getStringExtra(ID)?.takeIf(String::isNotBlank) ?: return@lazy null
         if (intent.getBooleanExtra(BY_EDITION, false)) EditionLookup.ById(id)
@@ -90,6 +93,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
     }
 
     override fun initUI() {
+        initialCover = intent.getStringExtra(COVER)
+        showInitialPoster(loading = true)
         binding.fragmentContainer.updateLayoutParams<ConstraintLayout.LayoutParams> {
             bottomToTop = ConstraintSet.UNSET
             bottomToBottom = ConstraintSet.PARENT_ID
@@ -102,6 +107,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             onPlaying = ::onPlaybackChanged,
             onEnded = ::advance,
             onRetry = ::retry,
+            onFirstFrame = ::hideInitialPosterAfterFirstFrame,
+            onPlaybackFailed = ::hideInitialPosterForError,
             onLeave = ::saveProgress,
             fillViewport = true,
         ).apply {
@@ -155,7 +162,14 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
                 OwnBackRecommendation::class.java,
             )
             finish()
-            target?.let { OwnDramaPlayActivity.open(this, it.lookup) }
+            target?.let {
+                OwnDramaPlayActivity.open(
+                    this,
+                    it.lookup,
+                    total = it.episodeCount,
+                    cover = it.cover,
+                )
+            }
         }
         backRecommendRequest = lifecycleScope.async(Dispatchers.IO) {
             OwnCatalog.forYou(1)?.cards.orEmpty()
@@ -195,10 +209,12 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
     private fun loadDetail() {
         val target = lookup ?: run { finish(); return }
         if (request?.isActive == true) return
+        showInitialPoster(loading = true)
         playback?.showRequestState(true)
         request = lifecycleScope.launch {
             val detail = OwnCatalog.detail(target)
             if (detail == null) {
+                hideInitialPosterForError()
                 playback?.showRequestState(false, OwnPlaybackPager.Notice.LOAD_FAILED)
                 return@launch
             }
@@ -213,6 +229,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
                 entries.add(0, DramaEpisode(number = 1, streams = edition!!.firstEpisodeStreams))
             }
             if (entries.isEmpty()) {
+                hideInitialPosterForError()
                 playback?.showRequestState(false, OwnPlaybackPager.Notice.EMPTY_EPISODES)
                 return@launch
             }
@@ -222,7 +239,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
                 ?: (target as? EditionLookup.ById)?.editionId
             val identity = requireNotNull(dramaCode ?: editionId)
             val item = OwnDramaCard(
-                identity, dramaCode == null, edition?.title.orEmpty(), edition?.coverUrl,
+                identity, dramaCode == null, edition?.title.orEmpty(), edition?.coverUrl ?: initialCover,
                 edition?.episodeCount?.takeIf { it > 0 }
                     ?: intent.getIntExtra(TOTAL, 0).takeIf { it > 0 }
                     ?: entries.size,
@@ -255,8 +272,38 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             showPlaybackControls()
             binding.layoutPriceProgress.isVisible = true
             binding.tvTipsNum.isVisible = true
+            initialCover = item.cover ?: initialCover
+            renderInitialCover()
+            binding.ownInitialLoading.isVisible = false
             playback?.replace(entries.map { OwnPlaybackPager.Page(item.cover, it.streams) }, start, position)
         }
+    }
+
+    private fun showInitialPoster(loading: Boolean) {
+        if (initialFrameRendered) return
+        renderInitialCover()
+        binding.ownInitialPoster.isVisible = true
+        binding.ownInitialLoading.isVisible = loading
+    }
+
+    private fun renderInitialCover() {
+        Glide.with(binding.ownInitialPoster)
+            .load(initialCover)
+            .placeholder(R.drawable.bg_drama_cover_placeholder)
+            .error(R.drawable.bg_drama_cover_placeholder)
+            .into(binding.ownInitialPoster)
+    }
+
+    private fun hideInitialPosterAfterFirstFrame() {
+        initialFrameRendered = true
+        binding.ownInitialLoading.isVisible = false
+        binding.ownInitialPoster.isVisible = false
+    }
+
+    private fun hideInitialPosterForError() {
+        if (initialFrameRendered) return
+        binding.ownInitialLoading.isVisible = false
+        binding.ownInitialPoster.isVisible = false
     }
 
     private fun retry() {
@@ -563,10 +610,18 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         private const val EPISODE = "own_episode"
         private const val POSITION = "own_position_ms"
         private const val TOTAL = "own_total"
+        private const val COVER = "own_cover"
         private const val SPEED = "own_speed"
         private const val QUALITY = "own_quality"
 
-        fun open(context: Context, lookup: EditionLookup, episode: Int = 0, position: Long = 0, total: Int? = null) {
+        fun open(
+            context: Context,
+            lookup: EditionLookup,
+            episode: Int = 0,
+            position: Long = 0,
+            total: Int? = null,
+            cover: String? = null,
+        ) {
             val id = when (lookup) {
                 is EditionLookup.ById -> lookup.editionId
                 is EditionLookup.ByDrama -> lookup.dramaCode
@@ -576,7 +631,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
                 .putExtra(BY_EDITION, lookup is EditionLookup.ById)
                 .putExtra(EPISODE, episode)
                 .putExtra(POSITION, position)
-                .putExtra(TOTAL, total ?: 0))
+                .putExtra(TOTAL, total ?: 0)
+                .putExtra(COVER, cover))
         }
 
     }

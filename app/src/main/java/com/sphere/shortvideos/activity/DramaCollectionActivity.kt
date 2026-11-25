@@ -44,7 +44,11 @@ class DramaCollectionActivity : GenericBindActivity<ActivityDramaHistoryBinding>
                     putExtra(GlobalConstants.EXTRA_KEY_SHORT_PLAY, item.dataJson.fromJson<ShortPlay>())
                 }
             } else {
-                OwnDramaPlayActivity.open(this, OwnLibrary.lookup(item.dramaId, item.dataJson))
+                OwnDramaPlayActivity.open(
+                    this,
+                    OwnLibrary.lookup(item.dramaId, item.dataJson),
+                    cover = OwnLibrary.cover(item.dataJson),
+                )
             }
         }
         binding.listHistory.itemAnimator = null

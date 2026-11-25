@@ -22,6 +22,7 @@ import com.sphere.shortvideos.baseui.GenericFragment
 import com.sphere.shortvideos.data.DramaContentSource
 import com.sphere.shortvideos.data.own.OwnDramaCard
 import com.sphere.shortvideos.data.own.OwnTag
+import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.view.initView
 import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentHomeBinding
@@ -48,7 +49,7 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
 
     companion object {
         private const val SOURCE = "content_source"
-        private const val BANNER_COUNT = 5
+        private const val BANNER_COUNT = 8
 
         fun newInstance(source: DramaContentSource) = HomeFragment().apply {
             arguments = bundleOf(SOURCE to source.name)
@@ -142,11 +143,17 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
 
     private fun showOwnBanner(cards: List<OwnDramaCard>) {
         val selection = cards.shuffled().take(BANNER_COUNT)
+        logError("OWN H_BANNER display ids=${selection.joinToString(",") { it.id }}")
         binding.bannerView.isVisible = selection.isNotEmpty()
         binding.bannerView.submitCards(selection.map { card ->
             CardBannerView.Card(card.title, card.cover, card.episodeCount, card.category) { position ->
                 localEvent("home_banner_click", hashMapOf("name" to card.title, "id" to card.id, "position" to position))
-                OwnDramaPlayActivity.open(requireContext(), card.lookup)
+                OwnDramaPlayActivity.open(
+                    requireContext(),
+                    card.lookup,
+                    total = card.episodeCount,
+                    cover = card.cover,
+                )
             }
         })
         if (selection.isNotEmpty()) {

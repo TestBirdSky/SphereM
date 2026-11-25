@@ -75,9 +75,6 @@ object OwnCatalog {
         if (response !is OwnResult.Success) return null
         val group = response.data?.firstOrNull { it.resourceCode == code }
         val result = OwnResult.Success(group?.page, null).pageOf(page) { item ->
-            if (item.source.equals("PANGLE", true) || item.extension?.platform.equals("PANGLE", true)) {
-                return@pageOf null
-            }
             val id = item.dramaCode?.takeIf(String::isNotBlank) ?: return@pageOf null
             OwnDramaCard(
                 id = id,

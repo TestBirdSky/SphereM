@@ -32,6 +32,7 @@ internal class NotifPeriodImpl(
             else -> COMMON_PERIOD
         }
         if (commonLastShown > 0L && now - commonLastShown < commonPeriod) {
+            logError("common show limit $commonPeriod --$commonLastShown")
             return false
         }
         val period = when (notificationId) {
@@ -76,6 +77,7 @@ internal class NotifPeriodImpl(
     }
 
     fun showEvent(notificationId: Int) {
+        logError("showEvent--->$notificationId")
         val now = currentTimeMillis()
         writeLastShown(key(notificationId), now)
         writeLastShown(commonKey(), now)

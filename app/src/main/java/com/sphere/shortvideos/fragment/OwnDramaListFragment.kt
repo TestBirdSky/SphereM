@@ -43,14 +43,19 @@ class OwnDramaListFragment : GenericFragment<FragmentHomeDramaListBinding>() {
     override fun initUI() {
         val adapter = GridAdapter { card ->
             localEvent("list_drama_c", hashMapOf("name" to card.title, "id" to card.id))
-            OwnDramaPlayActivity.open(requireContext(), card.lookup)
+            OwnDramaPlayActivity.open(
+                requireContext(),
+                card.lookup,
+                total = card.episodeCount,
+                cover = card.cover,
+            )
         }
         binding.recyclerView.adapter = adapter
         binding.refreshLayout.setRefreshHeader(MaterialHeader(requireContext()))
         binding.refreshLayout.setRefreshFooter(BallPulseFooter(requireContext()))
         binding.refreshLayout.setOnRefreshListener {
             (parentFragment as? HomeFragment)?.loadOwnHeader(refresh = true)
-            load(refresh = true)
+            if (!load(refresh = true)) binding.refreshLayout.finishRefresh(true)
         }
         binding.refreshLayout.setOnLoadMoreListener { load(refresh = false) }
         binding.emptyView.root.setOnClickListener { binding.refreshLayout.autoRefresh() }
@@ -72,7 +77,10 @@ class OwnDramaListFragment : GenericFragment<FragmentHomeDramaListBinding>() {
         if (state?.loaded != true || state.failed) binding.refreshLayout.autoRefresh()
     }
 
-    private fun load(refresh: Boolean) = model.load(refresh) { OwnCatalog.browse(tag, it) }
+    private fun load(refresh: Boolean) = model.load(
+        refresh = refresh,
+        minRefreshIntervalMs = if (refresh) OwnCatalogViewModel.HOME_REFRESH_INTERVAL_MS else 0L,
+    ) { OwnCatalog.browse(tag, it) }
 
     companion object {
         fun newInstance(tag: OwnTag?) = OwnDramaListFragment().apply {

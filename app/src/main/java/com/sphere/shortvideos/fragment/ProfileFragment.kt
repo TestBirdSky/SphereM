@@ -74,7 +74,11 @@ class ProfileFragment : GenericFragment<FragmentProfileBinding>() {
                     putExtra(GlobalConstants.EXTRA_KEY_DRAMA_HISTORY, item)
                 }
             } else {
-                OwnDramaPlayActivity.open(requireContext(), OwnLibrary.lookup(item.dramaId, item.dataJson))
+                OwnDramaPlayActivity.open(
+                    requireContext(),
+                    OwnLibrary.lookup(item.dramaId, item.dataJson),
+                    cover = OwnLibrary.cover(item.dataJson),
+                )
             }
         }
         binding.listHistory.itemAnimator = null

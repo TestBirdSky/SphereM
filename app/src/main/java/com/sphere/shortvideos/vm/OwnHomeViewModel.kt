@@ -14,16 +14,27 @@ class OwnHomeViewModel : ViewModel() {
     val tags = MutableLiveData<List<OwnTag>>()
     private var bannerJob: Job? = null
     private var tagsJob: Job? = null
+    private var bannerLoadedAtMs = 0L
+    private var tagsLoadedAtMs = 0L
 
     fun load(refresh: Boolean) {
-        if ((refresh || banner.value == null) && bannerJob?.isActive != true) {
+        val now = System.currentTimeMillis()
+        val refreshBanner = refresh && now - bannerLoadedAtMs >= OwnCatalogViewModel.HOME_REFRESH_INTERVAL_MS
+        if ((banner.value == null || refreshBanner) && bannerJob?.isActive != true) {
             bannerJob = viewModelScope.launch {
-                OwnCatalog.banner()?.let { banner.value = it.cards }
+                OwnCatalog.banner()?.let {
+                    bannerLoadedAtMs = System.currentTimeMillis()
+                    banner.value = it.cards
+                }
             }
         }
-        if (tags.value.isNullOrEmpty() && (refresh || tags.value == null) && tagsJob?.isActive != true) {
+        val refreshTags = refresh && now - tagsLoadedAtMs >= OwnCatalogViewModel.HOME_REFRESH_INTERVAL_MS
+        if ((tags.value == null || refreshTags) && tagsJob?.isActive != true) {
             tagsJob = viewModelScope.launch {
-                OwnCatalog.tags()?.let { tags.value = it }
+                OwnCatalog.tags()?.let {
+                    tagsLoadedAtMs = System.currentTimeMillis()
+                    tags.value = it
+                }
             }
         }
     }

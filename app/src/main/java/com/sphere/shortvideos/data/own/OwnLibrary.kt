@@ -30,6 +30,8 @@ internal object OwnLibrary {
         if (OwnSavedDrama.read(json)?.byEdition == true) EditionLookup.ById(id)
         else EditionLookup.ByDrama(id, OwnCatalog.LANGUAGE)
 
+    fun cover(json: String): String? = OwnSavedDrama.read(json)?.cover
+
     suspend fun isCollected(card: OwnDramaCard): Boolean =
         database.collectDao().getItemById(card.id, isPangle = false) != null
 

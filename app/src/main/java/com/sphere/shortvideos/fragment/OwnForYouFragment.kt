@@ -162,7 +162,7 @@ class OwnForYouFragment : GenericFragment<FragmentPangleVideoContainerBinding>()
         load(refresh = false)
     }
 
-    private fun load(refresh: Boolean) = catalog.load(refresh, OwnCatalog::forYou)
+    private fun load(refresh: Boolean) = catalog.load(refresh = refresh, request = OwnCatalog::forYou)
 
     private fun preloadHome() {
         if (homePreloadRequested) return
@@ -211,7 +211,14 @@ class OwnForYouFragment : GenericFragment<FragmentPangleVideoContainerBinding>()
         if (!isResume || navigating || guideVisible || main.shouldPauseVideoByDialog.value == true) return
         navigating = true
         syncPlay()
-        OwnDramaPlayActivity.open(requireContext(), card.lookup, episode, position, card.episodeCount)
+        OwnDramaPlayActivity.open(
+            context = requireContext(),
+            lookup = card.lookup,
+            episode = episode,
+            position = position,
+            total = card.episodeCount,
+            cover = card.cover,
+        )
     }
 
     private fun openPreview() {

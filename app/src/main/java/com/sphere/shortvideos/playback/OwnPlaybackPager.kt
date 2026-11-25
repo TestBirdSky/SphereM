@@ -1,5 +1,7 @@
 package com.sphere.shortvideos.playback
 
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.annotation.OptIn
@@ -32,6 +34,8 @@ internal class OwnPlaybackPager(
     private val onPlaying: (Boolean) -> Unit,
     private val onEnded: () -> Unit,
     private val onRetry: () -> Unit,
+    private val onFirstFrame: () -> Unit = {},
+    private val onPlaybackFailed: () -> Unit = {},
     private val onLeave: (Int, Long, Long) -> Unit = { _, _, _ -> },
     private val fillViewport: Boolean = false,
 ) {
@@ -130,6 +134,7 @@ internal class OwnPlaybackPager(
             override fun onRenderedFirstFrame() {
                 rendered = true
                 target?.binding?.poster?.isVisible = false
+                onFirstFrame()
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -283,6 +288,7 @@ internal class OwnPlaybackPager(
             failed = true
             retryPosition = resumeAt
             player.pause()
+            onPlaybackFailed()
             showRequestState(false, Notice.PLAY_FAILED)
             syncPreload()
             return
@@ -372,7 +378,12 @@ internal class OwnPlaybackPager(
 
         override fun onBindViewHolder(holder: SurfaceHolder, position: Int) {
             val binding = holder.binding
-            Glide.with(binding.poster).load(items[position].cover).into(binding.poster)
+            val posterPlaceholder = ColorDrawable(Color.BLACK)
+            Glide.with(binding.poster)
+                .load(items[position].cover)
+                .placeholder(posterPlaceholder)
+                .error(posterPlaceholder)
+                .into(binding.poster)
             val tap = {
                 if (active == holder.bindingAdapterPosition) onTap()
             }

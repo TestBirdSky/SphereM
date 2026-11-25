@@ -407,8 +407,9 @@ object NotificationHelper {
     }
 
     private fun enqueueLocalWorker(context: Context, workName: String, type: Int) {
-        val request = PeriodicWorkRequestBuilder<NCusWorker>(29, TimeUnit.MINUTES).setInputData(workDataOf(
-            NCusWorker.KEY_TYPE to type)).setInitialDelay(17, TimeUnit.MINUTES).build()
+        val request = PeriodicWorkRequestBuilder<NCusWorker>(29,
+            TimeUnit.MINUTES).setInputData(workDataOf(NCusWorker.KEY_TYPE to type))
+            .setInitialDelay(17, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
@@ -661,11 +662,17 @@ object NotificationHelper {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
             if (lastShowNotifTime > 0L && now - lastShowNotifTime < 10_000L) return@runCatching false
-            if (!notifPeriod.isShowNotif(notificationId)) return@runCatching false
+            if (!notifPeriod.isShowNotif(notificationId)) {
+                logError("show limit --->notificationId $notificationId")
+                return@runCatching false
+            }
             if (includeMediaNotification || hasPermission.not()) {
                 showMediaNotificationNow(context, title, desc)
             }
-            if (!hasPermission) return@runCatching false
+            if (!hasPermission) {
+                logError("no notification permission -> $notificationId")
+                return@runCatching false
+            }
             val notification = createLocalNotification(context, notificationId, title, desc)
             val posted = postNotification(context, notificationId, notification)
             if (posted) {
@@ -779,12 +786,20 @@ object NotificationHelper {
                 builder.setCustomContentView(centerView).setCustomBigContentView(bigView)
             } else {
                 if (isSamsungDevice()) {
-                    val sam = RemoteViews(context.packageName, R.layout.layout_notification_heads_sam).apply {
-                        setTextViewText(R.id.tv_title, desc)
-                        setTextViewText(R.id.tv_btn, context.getString(R.string.open_now))
+                    val samLayout = listOf(
+                        R.layout.layout_notification_heads_sam,
+                        R.layout.layout_notification_heads_sam_text,
+                    ).random()
+                    val sam = RemoteViews(context.packageName, samLayout).apply {
+                        if (samLayout == R.layout.layout_notification_heads_sam_text) {
+                            setTextViewText(R.id.tv_title, title)
+                            setTextViewText(R.id.tv_des, desc)
+                        } else {
+                            setTextViewText(R.id.tv_title, title)
+                            setTextViewText(R.id.tv_btn, context.getString(R.string.open_now))
+                        }
                     }
-                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(
-                        if (isInApp) smallView else sam)
+                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(if (isInApp) smallView else sam)
                         .setCustomBigContentView(bigView)
                 } else {
                     builder.setCustomContentView(smallView)
