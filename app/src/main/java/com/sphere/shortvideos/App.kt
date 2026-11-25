@@ -31,6 +31,7 @@ class App : Application() {
         super.onCreate()
         mApp = this
         MMKV.initialize(this)
+        MMKVRepository.recordFirstLaunchTime()
         registerActivityLifecycleCallbacks(AppLifecycleManager)
         initAdmob()
         RemoteConfHelper().fetch()

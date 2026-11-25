@@ -11,8 +11,8 @@ interface DramaHistoryDao {
     @Upsert
     suspend fun upsert(data: DramaHistoryEntity): Long
 
-    @Query("SELECT * FROM drama_history_table WHERE dramaId = :id LIMIT 1")
-    suspend fun getItemById(id: String): DramaHistoryEntity?
+    @Query("SELECT * FROM drama_history_table WHERE dramaId = :id AND isPangle = :isPangle LIMIT 1")
+    suspend fun getItemById(id: String, isPangle: Boolean = true): DramaHistoryEntity?
 
     @Query("SELECT * FROM drama_history_table ORDER BY lastWatchTime DESC LIMIT 1")
     suspend fun getLastHistory(): DramaHistoryEntity?
@@ -20,7 +20,7 @@ interface DramaHistoryDao {
     @Query("SELECT * FROM drama_history_table ORDER BY lastWatchTime DESC")
     fun getAll(): Flow<List<DramaHistoryEntity>>
 
-    @Query("SELECT dramaId FROM drama_history_table WHERE lastWatchTime >= :since")
+    @Query("SELECT dramaId FROM drama_history_table WHERE lastWatchTime >= :since AND isPangle = 1")
     suspend fun getDramaIdsWatchedSince(since: Long): List<String>
 
     @Delete
@@ -33,8 +33,8 @@ interface DramaCollectDao {
     @Upsert
     suspend fun upsert(data: DramaCollectEntity): Long
 
-    @Query("SELECT * FROM drama_collect_table WHERE dramaId = :id LIMIT 1")
-    suspend fun getItemById(id: String): DramaCollectEntity?
+    @Query("SELECT * FROM drama_collect_table WHERE dramaId = :id AND isPangle = :isPangle LIMIT 1")
+    suspend fun getItemById(id: String, isPangle: Boolean = true): DramaCollectEntity?
 
     @Query("SELECT * FROM drama_collect_table ORDER BY uid DESC")
     fun getAll(): Flow<List<DramaCollectEntity>>

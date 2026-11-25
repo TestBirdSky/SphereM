@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
@@ -14,9 +15,13 @@ import com.google.android.material.tabs.TabLayoutMediator
 import com.sphere.shortvideos.GlobalConstants
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.OwnDramaPlayActivity
 import com.sphere.shortvideos.activity.PangleDramaPlayActivity
 import com.sphere.shortvideos.activity.SearchActivity
 import com.sphere.shortvideos.baseui.GenericFragment
+import com.sphere.shortvideos.data.DramaContentSource
+import com.sphere.shortvideos.data.own.OwnDramaCard
+import com.sphere.shortvideos.data.own.OwnTag
 import com.sphere.shortvideos.view.initView
 import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentHomeBinding
@@ -24,11 +29,11 @@ import com.sphere.shortvideos.helper.DramaRecommendPool
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.vm.MainViewModel
-import kotlinx.coroutines.Dispatchers
+import com.sphere.shortvideos.vm.OwnHomeViewModel
+import com.sphere.shortvideos.view.CardBannerView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.getValue
 
@@ -36,6 +41,19 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
 
     private lateinit var viewPagerAdapter: FragmentStateAdapter
     private val viewModel by activityViewModels<MainViewModel>()
+    private val ownHome by activityViewModels<OwnHomeViewModel>()
+    private val useOwn by lazy { arguments?.getString(SOURCE) == DramaContentSource.OWN.name }
+    private var ownTags = emptyList<OwnTag>()
+    private var mediator: TabLayoutMediator? = null
+
+    companion object {
+        private const val SOURCE = "content_source"
+        private const val BANNER_COUNT = 5
+
+        fun newInstance(source: DramaContentSource) = HomeFragment().apply {
+            arguments = bundleOf(SOURCE to source.name)
+        }
+    }
 
     private val categories by lazy {
         mutableListOf<ShortPlayCategory>().apply {
@@ -50,19 +68,27 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
         run { FragmentHomeBinding.inflate(inflater, container, false) }
 
     override fun initUI() {
-        viewPagerAdapter = object : FragmentStateAdapter(childFragmentManager, lifecycle) {
+        if (useOwn) ownTags = ownHome.tags.value.orEmpty()
+        viewPagerAdapter = object : FragmentStateAdapter(childFragmentManager, viewLifecycleOwner.lifecycle) {
             override fun createFragment(position: Int): Fragment =
-                HomeDramaListFragment.newInstance(categories[position].id)
+                if (useOwn) OwnDramaListFragment.newInstance(ownTags.getOrNull(position - 1))
+                else HomeDramaListFragment.newInstance(categories[position].id)
 
-            override fun getItemCount(): Int = categories.size
+            override fun getItemCount(): Int = if (useOwn) ownTags.size + 1 else categories.size
         }
-        binding.viewPager.offscreenPageLimit = categories.size
+        if (!useOwn) binding.viewPager.offscreenPageLimit = categories.size
         binding.viewPager.adapter = viewPagerAdapter
-        TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
-            tab.text = categories.getOrNull(position)?.name ?: ""
-        }.attach()
+        mediator = TabLayoutMediator(binding.tabLayout, binding.viewPager) { tab, position ->
+            tab.text = if (useOwn) ownTags.getOrNull(position - 1)?.title ?: getString(R.string.own_category_all)
+            else categories.getOrNull(position)?.name.orEmpty()
+        }.also { it.attach() }
         registerLiveData() //        loadData()
         initFloatingHeader()
+        binding.btnSearch.isVisible = !useOwn
+        if (useOwn) {
+            observeOwnHome()
+            return
+        }
         binding.btnSearch.setOnClickListener {
             localEvent("home_search_c")
             requireContext().nextView<SearchActivity>()
@@ -77,8 +103,13 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
 
     override fun onResume() {
         super.onResume()
-        loadData()
-        loadBanner()
+        if (useOwn) {
+            ownHome.banner.value?.let(::showOwnBanner)
+            loadOwnHeader()
+        } else {
+            loadData()
+            loadBanner()
+        }
         binding.bannerView.startAutoPlay()
         localEvent("list_page")
     }
@@ -86,6 +117,41 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
     override fun onPause() {
         super.onPause()
         binding.bannerView.stopAutoPlay()
+    }
+
+    override fun onDestroyView() {
+        mediator?.detach()
+        mediator = null
+        binding.viewPager.adapter = null
+        super.onDestroyView()
+    }
+
+    internal fun loadOwnHeader(refresh: Boolean = false) = ownHome.load(refresh)
+
+    private fun observeOwnHome() {
+        ownHome.tags.observe(viewLifecycleOwner) { tags ->
+            if (ownTags.isEmpty() && tags.isNotEmpty()) {
+                ownTags = tags
+                viewPagerAdapter.notifyItemRangeInserted(1, tags.size)
+            }
+        }
+        ownHome.banner.observe(viewLifecycleOwner) { cards ->
+            if (isResume) showOwnBanner(cards)
+        }
+    }
+
+    private fun showOwnBanner(cards: List<OwnDramaCard>) {
+        val selection = cards.shuffled().take(BANNER_COUNT)
+        binding.bannerView.isVisible = selection.isNotEmpty()
+        binding.bannerView.submitCards(selection.map { card ->
+            CardBannerView.Card(card.title, card.cover, card.episodeCount, card.category) { position ->
+                localEvent("home_banner_click", hashMapOf("name" to card.title, "id" to card.id, "position" to position))
+                OwnDramaPlayActivity.open(requireContext(), card.lookup)
+            }
+        })
+        if (selection.isNotEmpty()) {
+            localEvent("home_banner_show")
+        }
     }
 
     private fun initFloatingHeader() {
@@ -105,10 +171,10 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
     }
 
     private fun loadBanner() {
-        if (binding.bannerView.hasData() || bannerJob?.isActive == true) return
+        if (bannerJob?.isActive == true) return
         bannerJob = viewLifecycleOwner.lifecycleScope.launch {
             val list = DramaRecommendPool.pickBanner()
-            if (list.isEmpty()) return@launch
+            if (!isResume || list.isEmpty()) return@launch
             binding.bannerView.isVisible = true
             binding.bannerView.submit(list)
             localEvent("home_banner_show")
@@ -117,20 +183,15 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
 
     @SuppressLint("NotifyDataSetChanged")
     private fun loadData() {
-        lifecycleScope.launch(Dispatchers.IO) {
+        viewLifecycleOwner.lifecycleScope.launch {
             if (isInitCategory) return@launch
-            isInitCategory = true
             val result = requestCategoryList()
-            if (result.isNullOrEmpty()) {
-                isInitCategory = false
-            } else {
+            if (!result.isNullOrEmpty() && !isInitCategory) {
                 isInitCategory = true
                 val data = result.filter { it.count > 0 && it.name.isNullOrBlank().not() }
                 categories.addAll(data)
-                withContext(Dispatchers.Main) {
-                    binding.viewPager.offscreenPageLimit = categories.size
-                    viewPagerAdapter.notifyItemRangeInserted(2, data.size)
-                }
+                binding.viewPager.offscreenPageLimit = categories.size
+                viewPagerAdapter.notifyItemRangeInserted(2, data.size)
             }
         }
     }
@@ -149,7 +210,7 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
         activity?.let {
             binding.layoutMoney.initView(it as MainActivity,"list")
         }
-        viewModel.curGetMoneyStr.observe(this) { pair ->
+        viewModel.curGetMoneyStr.observe(viewLifecycleOwner) { pair ->
             binding.layoutMoney.tvCurMoney.text = pair.first
             binding.layoutMoney.refreshViewTagMoney(pair.second)
         }

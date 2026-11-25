@@ -14,8 +14,10 @@ import com.sphere.shortvideos.R
 import com.sphere.shortvideos.activity.DramaCollectionActivity
 import com.sphere.shortvideos.activity.DramaHistoryActivity
 import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.OwnDramaPlayActivity
 import com.sphere.shortvideos.activity.PangleDramaPlayActivity
 import com.sphere.shortvideos.baseui.GenericFragment
+import com.sphere.shortvideos.data.own.OwnLibrary
 import com.sphere.shortvideos.view.initView
 import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentProfileBinding
@@ -72,7 +74,7 @@ class ProfileFragment : GenericFragment<FragmentProfileBinding>() {
                     putExtra(GlobalConstants.EXTRA_KEY_DRAMA_HISTORY, item)
                 }
             } else {
-                Unit
+                OwnDramaPlayActivity.open(requireContext(), OwnLibrary.lookup(item.dramaId, item.dataJson))
             }
         }
         binding.listHistory.itemAnimator = null

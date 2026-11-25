@@ -24,7 +24,7 @@ class RemoteConfHelper {
     private val remoteConfig by lazy {
         Firebase.remoteConfig.apply {
             setConfigSettingsAsync(remoteConfigSettings {
-                minimumFetchIntervalInSeconds = 3600
+                minimumFetchIntervalInSeconds = 4800
             })
         }
     }

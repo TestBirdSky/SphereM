@@ -7,6 +7,7 @@ import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.permission.PermissionHelper.showOpenNotifDialogFlag
 import com.sphere.shortvideos.helper.withdraw.WithdrawalActionHelper
 import com.sphere.shortvideos.mApp
+import android.os.SystemClock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -22,6 +23,7 @@ object MMKVRepository {
     var lastSessionActive by MMKVData(0L)
 
     var isNewUser by MMKVData(true)
+    var dramaContentSource by MMKVData("")
     var isShowBackTips by MMKVData(true)
 
     /** [WithdrawReadyDialogFragment] 是否已展示过（全生命周期只弹一次） */
@@ -41,8 +43,22 @@ object MMKVRepository {
 
     private var isCurDayStr by MMKVData("") // 当天
 
+    /** 首次启动时设备已开机时长，用于限制首次启动后的延迟变现逻辑 */
+    private var firstLaunchElapsedRealtime by MMKVData(0L)
+
     /** 已执行「插队每日被动随机加进度」的日历日 yyyy-MM-dd，同一天只加一次 */
     var lastCutInDailyAutoBoostDay by MMKVData("")
+
+    fun recordFirstLaunchTime() {
+        if (firstLaunchElapsedRealtime <= 0L) {
+            firstLaunchElapsedRealtime = SystemClock.elapsedRealtime()
+        }
+    }
+
+    fun hasPassedFirstLaunchDelay(delayMills: Long): Boolean {
+        if (firstLaunchElapsedRealtime <= 0L) return false
+        return SystemClock.elapsedRealtime() - firstLaunchElapsedRealtime > delayMills
+    }
 
     fun checkCueDay(): Boolean {
         //        if (isDebugMode) { //

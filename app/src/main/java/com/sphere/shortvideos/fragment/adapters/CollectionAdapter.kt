@@ -9,6 +9,8 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
 import com.bytedance.sdk.shortplay.api.ShortPlay
+import com.sphere.shortvideos.R
+import com.sphere.shortvideos.data.own.OwnSavedDrama
 import com.sphere.shortvideos.database.DramaCollectEntity
 import com.sphere.shortvideos.databinding.ItemHistroyBinding
 import com.sphere.shortvideos.dp2Px
@@ -45,10 +47,13 @@ class CollectionAdapter(private val context: Context, private val onItemClicked:
                 textProgress.text = ""
                 textEp.text = "Eps.${itemShortPlay.total}"
             } else {
-                imageCover.setImageResource(0)
-                textName.text = ""
+                val drama = OwnSavedDrama.read(item.dataJson)
+                Glide.with(imageCover).load(drama?.cover)
+                    .placeholder(R.drawable.bg_drama_cover_placeholder)
+                    .transform(CenterCrop(), RoundedCorners(context.dp2Px(10))).into(imageCover)
+                textName.text = drama?.title.orEmpty()
                 textProgress.text = ""
-                textEp.text = ""
+                textEp.text = drama?.total?.let { context.getString(R.string.own_episode_total, it) }.orEmpty()
             }
         }
         holder.itemView.setOnClickListener {

@@ -1,4 +1,23 @@
 <resources>
+    <string name="own_category_all">All</string>
+    <string name="own_episode_total">Eps.%1$d</string>
+    <string name="own_episode_progress">Ep.%1$d / Eps.%2$d</string>
+    <string name="own_episode_number">Episode %1$d</string>
+    <string name="own_retry">Try again</string>
+    <string name="own_refresh">Refresh</string>
+    <string name="own_feed_empty_title">Nothing in For You yet</string>
+    <string name="own_feed_empty_description">Browse Home to find something to watch.</string>
+    <string name="own_episodes_empty_title">No episodes available</string>
+    <string name="own_episodes_empty_description">Check again in a little while.</string>
+    <string name="own_load_error_title">Couldn\u0027t load dramas</string>
+    <string name="own_load_error_description">Check your connection or try again in a moment.</string>
+    <string name="own_play_error_title">Couldn\u0027t play this episode</string>
+    <string name="own_play_error_description">Try again to reload the video.</string>
+    <string name="own_quality">Quality</string>
+    <string name="own_quality_auto">Auto</string>
+    <string name="own_resolution_height">%1$dp</string>
+    <string name="own_back">Back</string>
+    <string name="own_play">Play</string>
     <string name="app_name">Drama Sphere</string>
     <string name="splash_title" translatable="false">DramaSphere.</string>
     <string name="category_hot">Hot</string>
@@ -76,6 +95,7 @@
     <string name="watch_basic_ad"><u>Just the Basics</u></string>
 
     <string name="start">START</string>
+    <string name="open_now">OPEN NOW</string>
     <string name="start_countdown" translatable="false">%1$s (%2$ds)</string>
     <string name="task">Task</string>
     <string name="wallet">Wallet</string>

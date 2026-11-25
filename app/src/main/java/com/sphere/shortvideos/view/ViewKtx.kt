@@ -9,6 +9,8 @@ import androidx.core.graphics.toColorInt
 import androidx.recyclerview.widget.GridLayoutManager
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.OwnDramaPlayActivity
+import com.sphere.shortvideos.activity.PangleDramaPlayActivity
 import com.sphere.shortvideos.adapter.SevenDayRewardAdapter
 import com.sphere.shortvideos.baseui.GenericActivity
 import com.sphere.shortvideos.databinding.LayoutMoneyTopViewBinding
@@ -84,6 +86,33 @@ fun LayoutTaskChildBinding.setTaskInfo(
     activity: GenericActivity,
     receiverMoneyEvent: (Double, ImageView) -> Unit,
 ) {
+    var isTaskRewardPending = false
+
+    fun showAdBeforeClaim(adPosId: String, claimReward: () -> Unit) {
+        if (isTaskRewardPending) return
+        isTaskRewardPending = true
+        val claimAfterAd = {
+            try {
+                claimReward()
+            } finally {
+                isTaskRewardPending = false
+            }
+        }
+        val isDramaPlayPage =
+            activity is PangleDramaPlayActivity || activity is OwnDramaPlayActivity
+        if (!isDramaPlayPage && AdUtils.shouldAttemptTaskRewardInterstitial()) {
+            localEvent("ad_chance", hashMapOf("ad_pos_id" to adPosId))
+            AdUtils.showRateAd(
+                activity,
+                adPosId = adPosId,
+                dismiss = claimAfterAd,
+                noAd = claimAfterAd,
+            )
+        } else {
+            claimAfterAd()
+        }
+    }
+
     AnimViewHelper.applyPressGrayOverlay(ivWatchAd)
     ivWatchAd.setOnClickListener {
         localEvent("billetera_pm_ad")
@@ -107,14 +136,17 @@ fun LayoutTaskChildBinding.setTaskInfo(
     AnimViewHelper.startWatchAdShineAnim(ivWatchAd, viewWatchAdShine)
 
     isAnim = false
-    setWatchLayout(activity, receiverMoneyEvent)
-    set7DayReword(receiverMoneyEvent)
+    setWatchLayout(activity, ::showAdBeforeClaim, receiverMoneyEvent)
+    set7DayReword(::showAdBeforeClaim, receiverMoneyEvent)
 
 }
 
 private var isAnim = false
 
-private fun LayoutTaskChildBinding.set7DayReword(daySignSuccess: (Double, ImageView) -> Unit) {
+private fun LayoutTaskChildBinding.set7DayReword(
+    showAdBeforeClaim: (String, () -> Unit) -> Unit,
+    daySignSuccess: (Double, ImageView) -> Unit,
+) {
     val states = TaskHelper.fetchSignInStates()
     val items = states.map { state ->
         val reward = state.reward
@@ -141,17 +173,25 @@ private fun LayoutTaskChildBinding.set7DayReword(daySignSuccess: (Double, ImageV
         rvList.layoutManager = manager
     }
     adapter.onItemClick = { _, view ->
-        val reward = TaskHelper.claimSignInReward()
-        if (reward != null) {
-            localEvent("billetera_signin")
-            daySignSuccess.invoke(reward, view)
-            root.post { set7DayReword(daySignSuccess) }
+        if (TaskHelper.hasClaimableSignInToday()) {
+            showAdBeforeClaim("dlmsf_task_signin_int") {
+                val reward = TaskHelper.claimSignInReward()
+                if (reward != null) {
+                    localEvent("billetera_signin")
+                    daySignSuccess.invoke(reward, view)
+                    root.post { set7DayReword(showAdBeforeClaim, daySignSuccess) }
+                }
+            }
         }
     }
     adapter.submitList(items)
 }
 
-private fun LayoutTaskChildBinding.setWatchLayout(activity: GenericActivity, watchTimeArriver: (Double, ImageView) -> Unit, ) {
+private fun LayoutTaskChildBinding.setWatchLayout(
+    activity: GenericActivity,
+    showAdBeforeClaim: (String, () -> Unit) -> Unit,
+    watchTimeArriver: (Double, ImageView) -> Unit,
+) {
     val context = activity
     val bean = MoneyCacheHelper.fetchAllWatchReword()
     tvDes1.text = bean[0].second
@@ -169,12 +209,14 @@ private fun LayoutTaskChildBinding.setWatchLayout(activity: GenericActivity, wat
     AnimViewHelper.playClaimablePulseAnim(ivBigMoney3, TaskHelper.canClaimWatchReward(5))
     fun clickReward(index: Int, view: ImageView) {
         if (!TaskHelper.canClaimWatchReward(index)) return
-        val reward = TaskHelper.clickWatchReward(index)
-        if (reward != null) {
-            localEvent("billetera_time")
-            watchTimeArriver.invoke(reward, view)
-            isAnim = true
-            setWatchLayout(activity, watchTimeArriver)
+        showAdBeforeClaim("dlmsf_task_time_int") {
+            val reward = TaskHelper.clickWatchReward(index)
+            if (reward != null) {
+                localEvent("billetera_time")
+                watchTimeArriver.invoke(reward, view)
+                isAnim = true
+                setWatchLayout(activity, showAdBeforeClaim, watchTimeArriver)
+            }
         }
     }
     progressView.setProgress((((curIndexReward + 1) / 6.0) * 100).toInt(), isAnim)

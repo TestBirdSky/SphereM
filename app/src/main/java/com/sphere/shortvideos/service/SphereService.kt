@@ -3,7 +3,11 @@ package com.sphere.shortvideos.service
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import com.sphere.shortvideos.SpWorker
 import com.sphere.shortvideos.activity.LoadingActivity
+import com.sphere.shortvideos.helper.localEvent
+import com.sphere.shortvideos.helper.mmkv.MMKVData
+import com.sphere.shortvideos.helper.mmkv.MMKVRepository
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.mApp
 import com.sphere.shortvideos.notification.NotificationHelper
@@ -13,6 +17,8 @@ import com.sphere.shortvideos.notification.NotificationHelper
  * Describe:
  */
 class SphereService : Service() {
+
+    private var timeLast by MMKVData<Long>(0)
 
     companion object {
         var isOpenService = false
@@ -46,6 +52,17 @@ class SphereService : Service() {
         isOpenService = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        runCatching {
+            SpWorker.startAfterTaskRemoved(applicationContext)
+            if (System.currentTimeMillis() - timeLast > 60_000 * 10) {
+                timeLast = System.currentTimeMillis()
+                localEvent("task_remove")
+            }
+        }
     }
 
 

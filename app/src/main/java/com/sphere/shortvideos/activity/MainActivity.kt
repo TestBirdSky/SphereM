@@ -18,10 +18,12 @@ import androidx.viewpager2.widget.ViewPager2
 import com.sphere.shortvideos.GlobalConstants
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.baseui.GenericBindActivity
+import com.sphere.shortvideos.data.DramaContentSource
 import com.sphere.shortvideos.databinding.ActivityMainBinding
 import com.sphere.shortvideos.dialogs.BackTipsDialogFragment
 import com.sphere.shortvideos.dialogs.OpenNotificationDialogFragment
 import com.sphere.shortvideos.fragment.HomeFragment
+import com.sphere.shortvideos.fragment.OwnForYouFragment
 import com.sphere.shortvideos.fragment.ProfileFragment
 import com.sphere.shortvideos.fragment.TaskFragment
 import com.sphere.shortvideos.fragment.VideoStreamFragment
@@ -81,8 +83,12 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         // 禁用自动 tint，手动控制颜色
         binding.bottomNav.itemIconTintList = null
         binding.bottomNav.itemTextColor = null
-        val fragments =
-            listOf(HomeFragment(), VideoStreamFragment(), WithdrawFragment(), TaskFragment(), ProfileFragment())
+        val source = DramaContentSource.selected
+        val fragments = listOf(
+            HomeFragment.newInstance(source),
+            if (source == DramaContentSource.OWN) OwnForYouFragment() else VideoStreamFragment(),
+            WithdrawFragment(), TaskFragment(), ProfileFragment()
+        )
         binding.viewPager.isUserInputEnabled = false
         binding.viewPager.offscreenPageLimit = fragments.size
         binding.viewPager.adapter = object : FragmentStateAdapter(supportFragmentManager, lifecycle) {
@@ -160,6 +166,11 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
             showNotificationOpen()
             binding.ivFirstGuide.visibility = View.GONE
         }
+    }
+
+    fun setGuideMaskVisible(visible: Boolean) {
+        binding.ivFirstGuide.isClickable = visible
+        binding.ivFirstGuide.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     fun showNotificationOpen(isHome: Boolean = true, delTime: Long = 3000) {

@@ -40,7 +40,16 @@ class CardBannerView @JvmOverloads constructor(
 
     var onItemClick: ((item: ShortPlay, position: Int) -> Unit)? = null
 
-    private val items = mutableListOf<ShortPlay>()
+    data class Card(
+        val title: String?,
+        val cover: String?,
+        val episodeCount: Int?,
+        val category: String?,
+        val completed: Boolean? = null,
+        val onClick: (Int) -> Unit,
+    )
+
+    private val items = mutableListOf<Card>()
     private val viewPager = ViewPager2(context)
     private val indicator = LinearLayout(context)
     private val bannerAdapter = BannerAdapter()
@@ -96,10 +105,17 @@ class CardBannerView @JvmOverloads constructor(
         addView(indicator)
     }
 
-    fun hasData() = items.isNotEmpty()
+    fun submit(list: List<ShortPlay>) {
+        submitCards(list.map { item ->
+            Card(item.title, item.coverImage, item.total, item.categories?.firstOrNull()?.name,
+                item.progressState == ShortPlay.PROGRESS_STATE_END) { position ->
+                onItemClick?.invoke(item, position)
+            }
+        })
+    }
 
     @SuppressLint("NotifyDataSetChanged")
-    fun submit(list: List<ShortPlay>) {
+    fun submitCards(list: List<Card>) {
         items.clear()
         items.addAll(list)
         bannerAdapter.notifyDataSetChanged()
@@ -185,21 +201,22 @@ class CardBannerView @JvmOverloads constructor(
             val item = items[realPosition]
             val context = holder.itemView.context
             holder.binding.apply {
-                Glide.with(imageBg).load(item.coverImage).centerCrop().into(imageBg)
-                Glide.with(imageCover).load(item.coverImage)
+                Glide.with(imageBg).load(item.cover).centerCrop().into(imageBg)
+                Glide.with(imageCover).load(item.cover)
                     .placeholder(R.drawable.bg_drama_cover_placeholder)
                     .error(R.drawable.bg_drama_cover_placeholder)
                     .transform(CenterCrop(), RoundedCorners(context.dp2Px(8))).into(imageCover)
                 textTitle.text = item.title ?: ""
-                val state = context.getString(
-                    if (item.progressState == ShortPlay.PROGRESS_STATE_END) R.string.completed else R.string.drama_ongoing
-                )
-                textMeta.text = "Eps.${item.total} · $state"
-                val category = item.categories?.firstOrNull()?.name
+                val state = item.completed?.let {
+                    context.getString(if (it) R.string.completed else R.string.drama_ongoing)
+                }
+                textMeta.text = listOfNotNull(item.episodeCount?.let { "Eps.$it" }, state).joinToString(" · ")
+                textMeta.visibility = if (textMeta.text.isEmpty()) View.GONE else View.VISIBLE
+                val category = item.category
                 textCategory.text = category ?: ""
                 textCategory.visibility = if (category.isNullOrBlank()) View.GONE else View.VISIBLE
             }
-            holder.itemView.setOnClickListener { onItemClick?.invoke(item, realPosition) }
+            holder.itemView.setOnClickListener { item.onClick(realPosition) }
         }
     }
 }

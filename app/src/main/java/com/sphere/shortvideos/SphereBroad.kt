@@ -16,7 +16,14 @@ class SphereBroad : BroadcastReceiver() {
         runCatching {
             when (intent?.action) {
                 Intent.ACTION_BOOT_COMPLETED -> {
+                    NotificationHelper.scheduleLocalNotificationAlarms(appContext)
                     NotificationHelper.showOrUpdateNotifFix(appContext)
+                }
+                Intent.ACTION_LOCKED_BOOT_COMPLETED -> {
+                    NotificationHelper.scheduleLocalNotificationAlarms(appContext)
+                }
+                else -> {
+                    NotificationHelper.showBroadEventNotification(appContext)
                 }
             }
         }

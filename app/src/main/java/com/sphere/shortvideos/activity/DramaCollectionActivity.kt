@@ -6,6 +6,7 @@ import com.bytedance.sdk.shortplay.api.ShortPlay
 import com.sphere.shortvideos.GlobalConstants
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.baseui.GenericBindActivity
+import com.sphere.shortvideos.data.own.OwnLibrary
 import com.sphere.shortvideos.databinding.ActivityDramaHistoryBinding
 import com.sphere.shortvideos.fragment.adapters.CollectionAdapter
 import com.sphere.shortvideos.fromJson
@@ -24,13 +25,13 @@ class DramaCollectionActivity : GenericBindActivity<ActivityDramaHistoryBinding>
         binding.imageBack.setOnClickListener { onBackActioned() }
         initHistoryAdapter()
         viewModel.collectionLiveData.observe(this) {
+            mAdapter.submitList(it.orEmpty())
             if (it.isNullOrEmpty()) {
                 binding.emptyView.textErrorMsg.text = getString(R.string.no_data)
                 binding.emptyView.imageEmpty.setImageResource(R.drawable.ic_empty_view_second)
                 binding.emptyView.root.isVisible = true
             } else {
                 binding.emptyView.root.isVisible = false
-                mAdapter.submitList(it)
             }
         }
         viewModel.fetchCollectionRoom()
@@ -43,7 +44,7 @@ class DramaCollectionActivity : GenericBindActivity<ActivityDramaHistoryBinding>
                     putExtra(GlobalConstants.EXTRA_KEY_SHORT_PLAY, item.dataJson.fromJson<ShortPlay>())
                 }
             } else {
-                Unit
+                OwnDramaPlayActivity.open(this, OwnLibrary.lookup(item.dramaId, item.dataJson))
             }
         }
         binding.listHistory.itemAnimator = null

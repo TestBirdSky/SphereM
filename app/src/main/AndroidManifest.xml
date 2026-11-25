@@ -81,6 +81,11 @@
             android:screenOrientation="portrait" />
 
         <activity
+            android:name=".activity.OwnDramaPlayActivity"
+            android:configChanges="keyboardHidden|screenSize|orientation"
+            android:screenOrientation="portrait" />
+
+        <activity
             android:name=".activity.SearchActivity"
             android:configChanges="keyboardHidden|screenSize|orientation"
             android:launchMode="singleTop"
@@ -185,6 +190,10 @@
                 <data android:scheme="file" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name="com.sphere.shortvideos.SphereEventReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.core.os.bundleOf
 import androidx.fragment.app.DialogFragment
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.databinding.DialogWelcomeBonusBinding
@@ -44,6 +45,9 @@ class WelcomeBonusDialogFragment : DialogFragment() {
         val r = config.getRewardNewUser()
         binding.tvRewardValue.text = r.second
         binding.btnClaim.setOnClickListener {
+            arguments?.getString(RESULT_REQUEST)?.let { key ->
+                parentFragmentManager.setFragmentResult(key, bundleOf(RESULT_REWARD to r.first))
+            }
             onDismissCall?.invoke(r.first)
             dismissAllowingStateLoss()
         }
@@ -61,5 +65,10 @@ class WelcomeBonusDialogFragment : DialogFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        const val RESULT_REQUEST = "welcome_result_request"
+        const val RESULT_REWARD = "welcome_result_reward"
     }
 }

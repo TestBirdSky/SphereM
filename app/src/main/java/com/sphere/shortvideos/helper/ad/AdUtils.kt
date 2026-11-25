@@ -5,7 +5,9 @@ import com.sphere.shortvideos.baseui.GenericActivity
 import com.sphere.shortvideos.dialogs.ShowAdLimitDialogFragment
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVData
+import com.sphere.shortvideos.helper.mmkv.MMKVRepository
 import com.sphere.shortvideos.helper.risk.RiskHelper
+import com.sphere.shortvideos.isDebugMode
 import com.sphere.shortvideos.logError
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -14,6 +16,9 @@ import kotlinx.coroutines.SupervisorJob
 import org.json.JSONObject
 
 object AdUtils {
+    private const val TASK_REWARD_AD_COUNT_LIMIT = 6
+    private const val TASK_REWARD_FIRST_LAUNCH_DELAY_MILLS = 3 * 60 * 60 * 1000L
+
     private var historyAdNum by MMKVData(0)
     private var adPostPvTagNum by MMKVData(5)
     var allAdShowNum by MMKVData(0)
@@ -25,6 +30,13 @@ object AdUtils {
             localEvent("pv_dall", hashMapOf("ad" to adPostPvTagNum))
             adPostPvTagNum += 5
         }
+    }
+
+    fun shouldAttemptTaskRewardInterstitial(): Boolean {
+        if (isDebugMode) return true
+        if (RiskHelper.isDoLimit()) return false
+        if (allAdShowNum >= TASK_REWARD_AD_COUNT_LIMIT) return false
+        return MMKVRepository.hasPassedFirstLaunchDelay(TASK_REWARD_FIRST_LAUNCH_DELAY_MILLS)
     }
 
     fun reportAdImpressionFail(adPosId: String, reason: String) {

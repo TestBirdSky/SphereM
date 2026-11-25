@@ -4,10 +4,9 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.sphere.shortvideos.SpWorker
-import com.sphere.shortvideos.mApp
 import kotlinx.coroutines.delay
 
-class NotificationWorker(
+class NCusWorker(
     val context: Context,
     params: WorkerParameters
 ) : CoroutineWorker(context, params) {
@@ -16,7 +15,6 @@ class NotificationWorker(
         val type = inputData.getInt(KEY_TYPE, NotificationHelper.LOCAL_TYPE_59)
         NotificationHelper.showLocalNotification(applicationContext, type)?.join()
         delay(4_000)
-        SpWorker.start(context)
         return Result.success()
     }
 

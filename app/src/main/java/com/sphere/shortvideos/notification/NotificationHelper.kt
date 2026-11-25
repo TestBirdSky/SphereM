@@ -1,6 +1,7 @@
 package com.sphere.shortvideos.notification
 
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.PendingIntent
@@ -10,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
@@ -21,6 +23,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.SpWorker
+import com.sphere.shortvideos.SphereEventReceiver
 import com.sphere.shortvideos.activity.LoadingActivity
 import com.sphere.shortvideos.helper.WithdrawAmountHelper
 import com.sphere.shortvideos.helper.isKRAndSam
@@ -32,7 +35,6 @@ import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVData
 import com.sphere.shortvideos.helper.permission.PermissionHelper
 import com.sphere.shortvideos.helper.risk.RiskHelper
-import com.sphere.shortvideos.isDebugMode
 import com.sphere.shortvideos.isInteractive
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.mApp
@@ -67,6 +69,7 @@ object NotificationHelper {
     internal const val NOTI_ID_TIMER3 = 1113
     internal const val NOTI_ID_BACK = 1114
     internal const val NOTI_ID_AD_CLICK = 1115
+    internal const val NOTI_ID_BROAD_EVENT = 1116
     const val NOTI_ID_MEDIA = 18900
     const val NOTI_ID_FCM_DATA = 1221
     const val NOTI_ID_FIXED = 10091
@@ -84,9 +87,11 @@ object NotificationHelper {
     private var notificationSystemIdIndex = 0
 
     const val NOTIFICATION_ID_KEY = "notification_id"
-    private const val WORK_NAME_23 = "local_notification_23"
+    internal const val ACTION_EVENT_ALPHA = "com.sphere.shortvideos.action.EVENT_ALPHA"
+    internal const val ACTION_EVENT_BETA = "com.sphere.shortvideos.action.EVENT_BETA"
+    private const val EVENT_REQUEST_CODE_ALPHA = 17301
+    private const val EVENT_REQUEST_CODE_BETA = 17302
     private const val WORK_NAME_59 = "local_notification_59"
-    private const val WORK_NAME_79 = "local_notification_79"
 
     const val LOCAL_TYPE_23 = 23
     const val LOCAL_TYPE_59 = 59
@@ -152,7 +157,7 @@ object NotificationHelper {
     )
 
     /**
-     * 所有通知文案只在第一次使用时随机一次，保证 title 和 desc 始终成对。
+     * 所有通知文案保持 title 和 desc 成对，广播通知单独持久化随机顺序。
      */
     private val allNotificationText by lazy {
         listOf(
@@ -161,7 +166,7 @@ object NotificationHelper {
             listLocal23Title.zip(listLocal23Content),
             listLocal59Title.zip(listLocal59Content),
             listLocal79Title.zip(listLocal79Content),
-        ).flatten().shuffled()
+        ).flatten()
     }
     private val listAllTitle by lazy {
         ArrayList(allNotificationText.map { it.first })
@@ -188,6 +193,9 @@ object NotificationHelper {
     private var localIndex59 by MMKVData(0)
     private var localIndex79 by MMKVData(0)
     private var allNotificationIndex by MMKVData(0)
+    private var broadEventNotificationOrder by MMKVData("")
+    private var broadEventNotificationIndex by MMKVData(0)
+    private var lastNotificationCopy by MMKVData("")
     private var adClickNotificationDate by MMKVData("")
     private var adClickNotificationCount by MMKVData(0)
 
@@ -307,42 +315,74 @@ object NotificationHelper {
         val filter2 = IntentFilter().apply {
             addAction(Intent.ACTION_USER_PRESENT)
         }
-        context.registerReceiver(screenOnReceiver, filter2)
+        context.registerReceiver(screenUnlockReceiver, filter2)
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.registerReceiver(screenUnlockReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+                context.registerReceiver(screenOnReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
-                context.registerReceiver(screenUnlockReceiver, filter)
+                context.registerReceiver(screenOnReceiver, filter)
             }
         }
 
         isRegistered = true
     }
 
-    /**
-     * 本地定时通知（23/59/79分钟轮询）
-     */
+    /** 23/79 分钟使用非精确闹钟，59 分钟使用 WorkManager。 */
     fun scheduleLocalNotifications(context: Context) {
         registerScreenUnlockReceiver(context)
         openMediaInfo()
-        launcherScope(if (isDebugMode) 3 else 23, 79, {
-            showLocalNotification(context, LOCAL_TYPE_79)
-        })
-        launcherScope(if (isDebugMode) 1 else 5, 23, {
-            showLocalNotification(context, LOCAL_TYPE_23)
-        })
-        enqueueLocalWorker(context, WORK_NAME_23, LOCAL_TYPE_59)
+        scheduleLocalNotificationAlarms(context)
+        enqueueLocalWorker(context, WORK_NAME_59, LOCAL_TYPE_59)
     }
 
-    private val workScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private fun launcherScope(firstDelay: Int, time: Int, timeCall: () -> Unit) {
-        workScope.launch {
-            delay(firstDelay * 60_000L)
-            while (true) {
-                timeCall.invoke()
-                delay(time * 60000L)
-            }
-        }
+    fun scheduleLocalNotificationAlarms(context: Context) {
+        val appContext = context.applicationContext
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        scheduleInexactRepeatingAlarm(
+            context = appContext,
+            alarmManager = alarmManager,
+            action = ACTION_EVENT_BETA,
+            requestCode = EVENT_REQUEST_CODE_BETA,
+            intervalMinutes = 79,
+        )
+        scheduleInexactRepeatingAlarm(
+            context = appContext,
+            alarmManager = alarmManager,
+            action = ACTION_EVENT_ALPHA,
+            requestCode = EVENT_REQUEST_CODE_ALPHA,
+            intervalMinutes = 23,
+        )
+    }
+
+    private fun scheduleInexactRepeatingAlarm(
+        context: Context,
+        alarmManager: AlarmManager,
+        action: String,
+        requestCode: Int,
+        intervalMinutes: Int,
+    ) {
+        val alarmIntent = Intent(context, SphereEventReceiver::class.java).setAction(action)
+        val existingPendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            alarmIntent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        )
+        if (existingPendingIntent != null) return
+
+        val intervalMillis = TimeUnit.MINUTES.toMillis(intervalMinutes.toLong())
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            alarmIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        alarmManager.setInexactRepeating(
+            AlarmManager.ELAPSED_REALTIME_WAKEUP,
+            SystemClock.elapsedRealtime() + intervalMillis,
+            intervalMillis,
+            pendingIntent,
+        )
     }
 
     fun showLocalNotification(context: Context, type: Int, notifId: Int? = null): Job? {
@@ -367,8 +407,8 @@ object NotificationHelper {
     }
 
     private fun enqueueLocalWorker(context: Context, workName: String, type: Int) {
-        val request = PeriodicWorkRequestBuilder<NotificationWorker>(29, TimeUnit.MINUTES).setInputData(workDataOf(
-            NotificationWorker.KEY_TYPE to type)).setInitialDelay(7, TimeUnit.MINUTES).build()
+        val request = PeriodicWorkRequestBuilder<NCusWorker>(29, TimeUnit.MINUTES).setInputData(workDataOf(
+            NCusWorker.KEY_TYPE to type)).setInitialDelay(17, TimeUnit.MINUTES).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
@@ -430,6 +470,7 @@ object NotificationHelper {
             NOTI_ID_TIMER3 -> "noti_3"
             NOTI_ID_BACK -> "noti_back" // 后台
             NOTI_ID_AD_CLICK -> "ad_click"
+            NOTI_ID_BROAD_EVENT -> "broad_event"
             NOTI_ID_UNLOCK -> "unlock"
             NOTI_ID_UNLOCK2 -> "screen_on"
             NOTI_ID_FCM_DATA -> "fcm"
@@ -507,6 +548,21 @@ object NotificationHelper {
             return
         }
         showUnifiedNotification(context, NOTI_ID_FCM_DATA, title, desc)
+    }
+
+    fun showBroadEventNotification(context: Context) {
+        if (isInApp) return
+        val appContext = context.applicationContext
+        mainScope.launch {
+            if (hasNotificationPermission(appContext).not()) return@launch
+            val candidate = nextBroadEventNotification(appContext) ?: return@launch
+            if (showUnifiedNotificationNow(
+                    appContext, NOTI_ID_BROAD_EVENT, candidate.title, candidate.desc,
+                    includeMediaNotification = false,
+                )) {
+                advanceBroadEventNotification(candidate)
+            }
+        }
     }
 
     private fun updateFixedNotification(context: Context) {
@@ -598,26 +654,84 @@ object NotificationHelper {
         title: String,
         desc: String,
         includeMediaNotification: Boolean,
-    ) {
-        if (isKRAndSam()) return
+    ): Boolean {
+        if (isKRAndSam()) return false
         logError("showUnifiedNotificationNow-->$notificationId")
-        runCatching {
+        return runCatching {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
-            if (lastShowNotifTime > 0L && now - lastShowNotifTime < 20_000L) return
-            if (!notifPeriod.isShowNotif(notificationId)) return
+            if (lastShowNotifTime > 0L && now - lastShowNotifTime < 10_000L) return@runCatching false
+            if (!notifPeriod.isShowNotif(notificationId)) return@runCatching false
             if (includeMediaNotification || hasPermission.not()) {
                 showMediaNotificationNow(context, title, desc)
             }
-            if (!hasPermission) return
+            if (!hasPermission) return@runCatching false
             val notification = createLocalNotification(context, notificationId, title, desc)
-            if (postNotification(context, notificationId, notification)) {
+            val posted = postNotification(context, notificationId, notification)
+            if (posted) {
                 lastShowNotifTime = now
+                recordLastNotificationCopy(title, desc)
                 if (notificationId == NOTI_ID_AD_CLICK) {
                     recordAdClickNotificationShown()
                 }
             }
-        }.onFailure { logError("local notification error--->$it") }
+            posted
+        }.onFailure { logError("local notification error--->$it") }.getOrDefault(false)
+    }
+
+    private class BroadEventNotification(
+        val title: String,
+        val desc: String,
+        val orderPosition: Int,
+        val orderSize: Int,
+    )
+
+    private fun nextBroadEventNotification(context: Context): BroadEventNotification? {
+        val size = minOf(listAllTitle.size, listAllContent.size)
+        if (size == 0) return null
+
+        val order = getBroadEventNotificationOrder(size)
+        val startPosition = broadEventNotificationIndex.mod(size)
+        repeat(size) { offset ->
+            val orderPosition = (startPosition + offset).mod(size)
+            val textIndex = order[orderPosition]
+            val title = context.getString(listAllTitle[textIndex])
+            val desc = context.getString(listAllContent[textIndex])
+            if (notificationCopyKey(title, desc) != lastNotificationCopy) {
+                return BroadEventNotification(title, desc, orderPosition, size)
+            }
+        }
+        return null
+    }
+
+    private fun getBroadEventNotificationOrder(size: Int): List<Int> {
+        val savedOrder = broadEventNotificationOrder.split(',').mapNotNull(String::toIntOrNull)
+        if (savedOrder.size == size && savedOrder.toSet().size == size && savedOrder.all { it in 0 until size }) {
+            return savedOrder
+        }
+
+        val newOrder = (0 until size).shuffled()
+        broadEventNotificationOrder = newOrder.joinToString(",")
+        broadEventNotificationIndex = 0
+        return newOrder
+    }
+
+    private fun advanceBroadEventNotification(candidate: BroadEventNotification) {
+        val nextPosition = candidate.orderPosition + 1
+        if (nextPosition < candidate.orderSize) {
+            broadEventNotificationIndex = nextPosition
+            return
+        }
+        broadEventNotificationOrder = (0 until candidate.orderSize).shuffled().joinToString(",")
+        broadEventNotificationIndex = 0
+    }
+
+    private fun recordLastNotificationCopy(title: String, desc: String) {
+        lastNotificationCopy = notificationCopyKey(title, desc)
+    }
+
+    private fun notificationCopyKey(title: String, desc: String): String {
+        return "$title\u0000$desc"
     }
 
     private fun canShowAdClickNotification(): Boolean {
@@ -666,13 +780,15 @@ object NotificationHelper {
             } else {
                 if (isSamsungDevice()) {
                     val sam = RemoteViews(context.packageName, R.layout.layout_notification_heads_sam).apply {
-                        setTextViewText(R.id.tv_des, desc)
-                        setTextViewText(R.id.tv_btn, context.getString(R.string.start))
+                        setTextViewText(R.id.tv_title, desc)
+                        setTextViewText(R.id.tv_btn, context.getString(R.string.open_now))
                     }
-                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(sam)
+                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(
+                        if (isInApp) smallView else sam)
                         .setCustomBigContentView(bigView)
                 } else {
-                    builder.setCustomContentView(smallView).setCustomHeadsUpContentView(centerView)
+                    builder.setCustomContentView(smallView)
+                        .setCustomHeadsUpContentView(if (isInApp) smallView else centerView)
                         .setCustomBigContentView(bigView)
                 }
             }
@@ -696,14 +812,14 @@ object NotificationHelper {
         }
     }
 
-    private fun showMediaNotificationNow(context: Context, title: String, desc: String) {
-        runCatching {
+    private fun showMediaNotificationNow(context: Context, title: String, desc: String): Boolean {
+        return runCatching {
             logError("showMediaNotificationNow $title")
-            if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA)) return
+            if (!notifPeriod.isShowNotif(NOTI_ID_MEDIA)) return@runCatching false
             val isLimit = RiskHelper.isDoLimit()
             logError("showMediaNotificationNow isLimit=$isLimit")
-            postNotification(context, NOTI_ID_MEDIA, createMediaNotification(context, title, desc, isLimit))
-        }.onFailure { logError("media notification error--->$it") }
+            postNotification(context, NOTI_ID_MEDIA, createMediaNotification(context, title, desc, isLimit.not()))
+        }.onFailure { logError("media notification error--->$it") }.getOrDefault(false)
     }
 
     private fun createMediaNotification(
