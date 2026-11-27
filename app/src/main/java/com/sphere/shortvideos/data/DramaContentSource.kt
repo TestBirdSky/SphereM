@@ -16,6 +16,6 @@ enum class DramaContentSource {
         }
 
         internal fun forLocale(locale: Locale): DramaContentSource =
-            if (locale.language == "en") OWN else PANGLE
+            if (locale.language == "en" || locale.country == "US") OWN else PANGLE
     }
 }

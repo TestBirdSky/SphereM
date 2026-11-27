@@ -9,10 +9,13 @@ import java.util.Locale
 
 class OwnPlaybackRoutingTest {
     @Test
-    fun choosesFromLanguageAndNotCountry() {
+    fun choosesOwnForEnglishOrUsLocale() {
         assertEquals(DramaContentSource.OWN, DramaContentSource.forLocale(Locale.forLanguageTag("en-MH")))
         assertEquals(DramaContentSource.OWN, DramaContentSource.forLocale(Locale.ENGLISH))
-        assertEquals(DramaContentSource.PANGLE, DramaContentSource.forLocale(Locale.forLanguageTag("es-US")))
+        assertEquals(DramaContentSource.OWN, DramaContentSource.forLocale(Locale.forLanguageTag("es-US")))
+        assertEquals(DramaContentSource.OWN, DramaContentSource.forLocale(Locale.forLanguageTag("zh-US")))
+        assertEquals(DramaContentSource.OWN, DramaContentSource.forLocale(Locale.forLanguageTag("en-GB")))
+        assertEquals(DramaContentSource.PANGLE, DramaContentSource.forLocale(Locale.forLanguageTag("es-MX")))
     }
 
     @Test

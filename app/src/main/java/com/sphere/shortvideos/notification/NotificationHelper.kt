@@ -657,7 +657,7 @@ object NotificationHelper {
         includeMediaNotification: Boolean,
     ): Boolean {
         if (isKRAndSam()) return false
-        logError("showUnifiedNotificationNow-->$notificationId")
+        logError("showUnifiedNotificationNow-->$notificationId --$title")
         return runCatching {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
