@@ -34,20 +34,6 @@ class OwnPlaybackRoutingTest {
     }
 
     @Test
-    fun prefersDeviceLanguageForOwnRequests() {
-        assertEquals("pt", OwnCatalog.languageOf(Locale.forLanguageTag("pt-BR")))
-        assertEquals("id", OwnCatalog.languageOf(Locale.forLanguageTag("id-ID")))
-        assertEquals("id", OwnCatalog.languageOf(Locale("in", "ID")))
-        assertEquals("th", OwnCatalog.languageOf(Locale.forLanguageTag("th-TH")))
-        assertEquals("es", OwnCatalog.languageOf(Locale.forLanguageTag("es-MX")))
-        assertEquals("ja", OwnCatalog.languageOf(Locale.JAPANESE))
-        assertEquals("zh", OwnCatalog.languageOf(Locale.forLanguageTag("zh-CN")))
-        assertEquals("ko", OwnCatalog.languageOf(Locale.forLanguageTag("ko-KR")))
-        assertEquals("en", OwnCatalog.languageOf(Locale.ENGLISH))
-        assertEquals("en", OwnCatalog.languageOf(Locale.ROOT))
-    }
-
-    @Test
     fun prioritizesSelectedPortraitQualityAndItsBackup() {
         val high = EpisodeStream(width = 720, height = 1280, resolution = "unknown",
             primaryUrl = "https://example.com/high", backupUrl = "https://example.com/high")

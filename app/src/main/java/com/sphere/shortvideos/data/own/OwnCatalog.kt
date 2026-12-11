@@ -1,9 +1,7 @@
 package com.sphere.shortvideos.data.own
 
-import android.content.res.Resources
 import com.sphere.shortvideos.BuildConfig
 import com.sphere.shortvideos.logError
-import java.util.Locale
 
 data class OwnDramaCard(
     val id: String,
@@ -24,18 +22,7 @@ data class OwnTag(val dimension: String, val code: String, val title: String)
 data class OwnCatalogPage(val cards: List<OwnDramaCard>, val nextPage: Int?)
 
 object OwnCatalog {
-    /** 设备语言优先。印尼语旧代码 `in` 归到 `id`，读不到语言时再用 `en`。 */
-    val LANGUAGE: String
-        get() = languageOf(Resources.getSystem().configuration.locales[0])
-
-    internal fun languageOf(locale: Locale): String {
-        return when (val language = locale.language.trim().lowercase(Locale.ROOT)) {
-            "in" -> "id"
-            "" -> "en"
-            else -> language
-        }
-    }
-
+    const val LANGUAGE = "en"
     private const val PAGE_SIZE = 20
 
     private val client get() = OwnClient.shared
@@ -53,7 +40,7 @@ object OwnCatalog {
 
     suspend fun browse(tag: OwnTag?, page: Int): OwnCatalogPage? {
         val response = if (tag == null) {
-            client.editions(EditionListQuery(languages = listOf(LANGUAGE), page = page, pageSize = PAGE_SIZE))
+            client.editions(EditionListQuery(page = page, pageSize = PAGE_SIZE))
         } else {
             client.taggedEditions(TaggedEditionsQuery(LANGUAGE, tag.dimension, tag.code, page, PAGE_SIZE))
         }
@@ -61,9 +48,7 @@ object OwnCatalog {
     }
 
     suspend fun tags(): List<OwnTag>? {
-        val response = client.tags(
-            DramaTagsQuery(languages = listOf(LANGUAGE), includeDimensions = true, sources = listOf("SELF_OWNED")),
-        )
+        val response = client.tags(DramaTagsQuery(includeDimensions = true, sources = listOf("SELF_OWNED")))
         if (response !is OwnResult.Success) return null
         val data = response.data ?: return emptyList()
         val order = data.orderedTagCodes.withIndex().associate { (index, code) -> code to index }
