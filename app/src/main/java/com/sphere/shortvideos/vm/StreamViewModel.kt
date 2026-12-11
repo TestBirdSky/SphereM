@@ -44,7 +44,12 @@ class StreamViewModel : ViewModel() {
                     continuation.resume(result)
                 }
             }
-            PSSDK.requestFeedList(1, 100, resultListener)
+            val queryRequestParameters: PSSDK.QueryRequestParameters =
+                PSSDK.QueryRequestParameters() // page index, start from 1
+            queryRequestParameters.index = 1 // page size
+            queryRequestParameters.count = 100
+            PSSDK.requestFeedList(queryRequestParameters, resultListener)
+//            PSSDK.requestFeedList(1, 100, resultListener)
         }
 
 }
