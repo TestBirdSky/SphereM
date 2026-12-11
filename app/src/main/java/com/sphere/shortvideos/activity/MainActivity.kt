@@ -48,7 +48,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     private val startForResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (PermissionHelper.areNotificationsEnabled(this)) {
             NotificationPermissionEventReporter.postPermissionGranted()
-            NotificationHelper.restartFixService(this)
+            NotificationHelper.showOrUpdateNotifFix(this,true)
             onNotificationGranted()
         }
     }

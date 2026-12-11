@@ -48,9 +48,9 @@ internal class NotifPeriodImpl(
                 val hasPermission = hasNotificationPermission(mApp)
                 if (hasPermission) {
                     if (hasMediaNotification(mApp)) {
-                        10 * ONE_MIN
-                    } else {
                         5 * ONE_MIN
+                    } else {
+                        1 * ONE_MIN
                     }
                 } else {
                     if (hasMediaNotification(mApp)) {
@@ -61,7 +61,7 @@ internal class NotifPeriodImpl(
                 }
             }
 
-            NotificationHelper.NOTI_ID_FIXED -> 30_000L
+            NotificationHelper.NOTI_ID_FIXED -> 5_000L
             else -> return true
         }
         val lastShown = readLastShown(key(notificationId))
@@ -88,7 +88,7 @@ internal class NotifPeriodImpl(
 
     private companion object {
         const val ONE_MIN = 60_000L
-        const val COMMON_PERIOD = ONE_MIN
+        const val COMMON_PERIOD = 10_000L
         const val COMMON_PERIOD_IN_APP = 5 * ONE_MIN
         const val BROAD_EVENT_COMMON_PERIOD = 6 * ONE_MIN
     }

@@ -19,7 +19,7 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:autoSizeTextType="uniform"
-        android:autoSizeMaxTextSize="22sp"
+        android:autoSizeMaxTextSize="18sp"
         android:maxLines="2"
         android:gravity="center|start"
         android:paddingHorizontal="6dp"

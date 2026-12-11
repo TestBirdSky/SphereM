@@ -147,7 +147,12 @@ dependencies {
 //    implementation("com.google.firebase:firebase-crashlytics-ndk")
 
     // pangle 短剧sdk
-    implementation("com.bytedance.dramaverse:pssdk:1.8.0.1")
+    implementation("com.squareup.okhttp3:okhttp:4.2.1")
+    implementation("androidx.viewpager2:viewpager2:1.0.0")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation("com.google.android.gms:play-services-ads-identifier:18.0.1")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.3.61")
+    implementation("com.bytedance.dramaverse:pssdk:2.1.0.1")
 
     //adjust
     implementation("com.adjust.sdk:adjust-android:5.5.0")

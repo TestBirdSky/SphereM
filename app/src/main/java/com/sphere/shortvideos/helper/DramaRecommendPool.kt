@@ -1,6 +1,7 @@
 package com.sphere.shortvideos.helper
 
 import com.bytedance.sdk.shortplay.api.PSSDK
+import com.bytedance.sdk.shortplay.api.PSSDK.QueryRequestParameters
 import com.bytedance.sdk.shortplay.api.ShortPlay
 import com.sphere.shortvideos.database
 import com.sphere.shortvideos.logError
@@ -77,7 +78,13 @@ object DramaRecommendPool {
     }.timeInMillis
 
     private suspend fun requestPopularDrama(): List<ShortPlay>? = suspendCancellableCoroutine { continuation ->
-        PSSDK.requestPopularDrama(1, REQUEST_COUNT, object : PSSDK.FeedListResultListener {
+        val queryRequestParameters = QueryRequestParameters()
+        queryRequestParameters.index = 1
+        queryRequestParameters.count = REQUEST_COUNT;
+        // 分类ID集合
+        queryRequestParameters.categoryIds = null
+
+        PSSDK.requestPopularDrama(queryRequestParameters, object : PSSDK.FeedListResultListener {
             override fun onFail(errorInfo: PSSDK.ErrorInfo?) {
                 logError("requestPopularDrama fail-->${errorInfo?.code},${errorInfo?.msg}")
                 if (continuation.isActive) continuation.resume(null)
@@ -86,6 +93,6 @@ object DramaRecommendPool {
             override fun onSuccess(result: PSSDK.FeedListLoadResult<ShortPlay>?) {
                 if (continuation.isActive) continuation.resume(result?.dataList)
             }
-        })
+        });
     }
 }

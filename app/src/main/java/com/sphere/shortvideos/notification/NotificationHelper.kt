@@ -453,6 +453,7 @@ object NotificationHelper {
         return mainScope.launch {
             delay(Random.nextLong(8_000L, 13_001L))
             if (isInApp) return@launch
+            if (isInteractive().not()) return@launch
             if (canShowAdClickNotification().not()) return@launch
             showUnifiedNotificationNow(
                 mApp,
@@ -500,8 +501,8 @@ object NotificationHelper {
                 }
             } else {
                 try {
-                    timeFix = System.currentTimeMillis()
                     ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
+                    timeFix = System.currentTimeMillis()
                 } catch (_: Throwable) {
                     timeFix = System.currentTimeMillis() - 30_000
                 }
@@ -511,31 +512,13 @@ object NotificationHelper {
 
     private var timeFix: Long = 0L
 
-    /** 通知授权成功后重置服务状态并重启前台服务 */
-    fun restartFixService(context: Context) { //        if (isDebugMode)return
-        if (isKRAndSam()) return
-        SphereService.isOpenService = false
-        runCatching { context.stopService(Intent(context, SphereService::class.java)) }
-        try {
-            timeFix = System.currentTimeMillis()
-            ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
-        } catch (_: Throwable) {
-            timeFix = 0L
-        }
-    }
-
     fun showNotificationServiceInOther(context: Context) {
-        logError("showNotificationServiceInOther 1111")
         if (SphereService.isOpenService) {
-            val hasCreated = NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
-            if (!hasCreated) {
-                updateFixedNotification(context)
-            }
+            if (isSamsungDevice()) return
         } else {
             try {
-                timeFix = System.currentTimeMillis()
-                logError("showNotificationServiceInOther 2222")
                 ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
+                timeFix = System.currentTimeMillis()
             } catch (_: Throwable) {
                 timeFix = 0L
             }
@@ -914,7 +897,6 @@ object NotificationHelper {
                 }
             }
         }
-
     }
 
 }

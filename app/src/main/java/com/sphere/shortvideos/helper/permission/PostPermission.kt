@@ -23,7 +23,7 @@ class PostPermission(private val activity: ComponentActivity) {
         activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
                 NotificationPermissionEventReporter.postPermissionGranted()
-                NotificationHelper.restartFixService(activity)
+                NotificationHelper.showOrUpdateNotifFix(activity,true)
                 onPermissionResult?.invoke(100)
             } else {
                 PermissionHelper.showOpenNotifDialogFlag = 30

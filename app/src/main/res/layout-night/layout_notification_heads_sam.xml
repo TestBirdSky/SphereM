@@ -8,10 +8,10 @@
     android:orientation="horizontal">
 
     <ImageView
-        android:layout_width="60dp"
-        android:layout_height="60dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
         android:scaleType="centerInside"
-        android:src="@drawable/bg_notification_small_app_icon" />
+        android:src="@drawable/ic_notification_small_app_icon" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -19,23 +19,24 @@
         android:gravity="center"
         android:orientation="vertical">
 
+
         <TextView
             android:id="@+id/tv_title"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="56dp"
+            android:autoSizeMaxTextSize="18sp"
             android:autoSizeTextType="uniform"
-            android:autoSizeMaxTextSize="20sp"
             android:gravity="center|start"
             android:maxLines="2"
             android:paddingHorizontal="12dp"
             android:textColor="@color/white"
-            android:textSize="18sp"
+            android:textSize="16sp"
             android:textStyle="bold"
             tools:text="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" />
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="42dp"
             android:layout_marginHorizontal="10dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="2dp">
@@ -43,7 +44,7 @@
             <ImageView
                 android:id="@+id/iv_action_bg"
                 android:layout_width="match_parent"
-                android:layout_height="36dp"
+                android:layout_height="38dp"
                 android:layout_gravity="center_horizontal"
                 android:src="@drawable/bg_anim_big" />
 

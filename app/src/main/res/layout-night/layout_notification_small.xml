@@ -19,13 +19,14 @@
         android:layout_weight="1"
         android:autoSizeMaxTextSize="18sp"
         android:autoSizeTextType="uniform"
+        android:ellipsize="end"
         android:gravity="center|start"
         android:maxLines="2"
-        android:ellipsize="end"
         android:paddingHorizontal="6dp"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/white"
         android:textSize="15sp"
         android:textStyle="bold"
-        tools:text="xxxxxxxxxxxxxxxxxxxx" />
+        tools:text="xxxxxxxxxxxxxxxxxxxxxxx" />
+
 
 </LinearLayout>

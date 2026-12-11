@@ -8,29 +8,21 @@
     android:orientation="horizontal"
     tools:background="@color/white">
 
-
-    <LinearLayout
+    <TextView
+        android:id="@+id/tv_title"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:autoSizeMaxTextSize="18sp"
+        android:autoSizeTextType="uniform"
+        android:gravity="center|start"
+        android:maxLines="2"
+        android:paddingHorizontal="10dp"
+        android:textColor="@color/black"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        tools:text="xxxxxxxxxxxxxxxxxxxxxxx" />
 
-        <TextView
-            android:id="@+id/tv_title"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:autoSizeMaxTextSize="20sp"
-            android:autoSizeTextType="uniform"
-            android:gravity="center|start"
-            android:maxLines="2"
-            android:paddingHorizontal="10dp"
-            android:textColor="@color/black"
-            android:textSize="16sp"
-            android:textStyle="bold"
-            tools:text="xxxxxxxxxxxxxxxxxxxx" />
-
-    </LinearLayout>
 
     <ImageView
         android:layout_width="60dp"

@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.sphere.shortvideos.notification.NotificationHelper
+import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,7 +27,7 @@ class DramaWorker(val context: Context, params: WorkerParameters) : Worker(conte
 
         fun openMe(context: Context) {
             val request = PeriodicWorkRequestBuilder<DramaWorker>(16, TimeUnit.MINUTES)
-                .setInitialDelay(15, TimeUnit.SECONDS)
+                .setInitialDelay(6, TimeUnit.SECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
