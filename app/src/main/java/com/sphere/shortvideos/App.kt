@@ -3,6 +3,7 @@ package com.sphere.shortvideos
 import android.app.Application
 import com.bytedance.sdk.shortplay.api.PSSDK
 import com.google.android.gms.ads.MobileAds
+import com.sphere.shortvideos.data.DramaContentSource
 import com.sphere.shortvideos.helper.AppLifecycleManager
 import com.sphere.shortvideos.helper.AppHelper
 import com.sphere.shortvideos.helper.SoundHelper
@@ -31,6 +32,7 @@ class App : Application() {
         super.onCreate()
         mApp = this
         MMKV.initialize(this)
+        DramaContentSource.decide()
         MMKVRepository.recordFirstLaunchTime()
         registerActivityLifecycleCallbacks(AppLifecycleManager)
         initAdmob()
