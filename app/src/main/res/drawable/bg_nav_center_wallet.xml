@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 上半圆紫色渐变光弧：顶部圆弧饱满发光，底部平边自然透明融入深色底栏 -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="42dp"
+                android:topRightRadius="42dp" />
+            <gradient
+                android:angle="270"
+                android:centerColor="#85651DB8"
+                android:centerY="0.52"
+                android:endColor="#00121212"
+                android:startColor="#E0A534F7"
+                android:type="linear" />
+        </shape>
+    </item>
+    <!-- 顶部弧面柔光高光层 -->
+    <item
+        android:bottom="8dp"
+        android:left="6dp"
+        android:right="6dp"
+        android:top="1dp">
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="0dp"
+                android:bottomRightRadius="0dp"
+                android:topLeftRadius="36dp"
+                android:topRightRadius="36dp" />
+            <gradient
+                android:angle="270"
+                android:endColor="#00651DB8"
+                android:startColor="#55DF8BFF"
+                android:type="linear" />
+        </shape>
+    </item>
+</layer-list>
