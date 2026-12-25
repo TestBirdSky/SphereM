@@ -7,7 +7,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.fragment.app.DialogFragment
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
 import com.sphere.shortvideos.R
+import kotlinx.coroutines.launch
 import com.sphere.shortvideos.baseui.GenericActivity
 import com.sphere.shortvideos.view.setTaskInfo
 import com.sphere.shortvideos.databinding.DialogTaskInfoBinding
@@ -58,12 +61,34 @@ class TaskInfoDialogFragment : DialogFragment() {
             refreshMoney(it.replace("\t", ""), WithdrawAmountHelper.fetchWithdrawMinMoney())
         }
         binding.layoutTask.setTaskInfo(hostActivity, receiverMoneyEvent = { reward, sourceView ->
-            val currentBinding = mBinding ?: return@setTaskInfo
-            AnimViewHelper.playCoinFlyCopyAnim(sourceView, currentBinding.ivM, end = {
-                if (reward > 0) {
-                    HelperRewardShow.addMoneyNotExChange(reward)
+            if (reward <= 0) return@setTaskInfo
+            val isLarge = sourceView.id == R.id.iv_anim_money
+            val pendingEvent = HelperRewardShow.prepareMoneyRoll(reward, isLarge = isLarge)
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.lifecycle.withResumed {
+                    val currentBinding = mBinding ?: run {
+                        pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                        return@withResumed
+                    }
+                    currentBinding.ivM.postDelayed({
+                        val activeBinding = mBinding ?: run {
+                            pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                            return@postDelayed
+                        }
+                        AnimViewHelper.playMoneyRibbonAnim(
+                            startView = sourceView,
+                            targetView = activeBinding.ivM,
+                            capsuleView = activeBinding.progressView,
+                            balanceTextView = activeBinding.tvProgress,
+                            isLarge = isLarge,
+                            deltaText = pendingEvent?.formattedDelta,
+                            onFirstHit = {
+                                pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                            },
+                        )
+                    }, 60L)
                 }
-            })
+            }
         })
     }
 

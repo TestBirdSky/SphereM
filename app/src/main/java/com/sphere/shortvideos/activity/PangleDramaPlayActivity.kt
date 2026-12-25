@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.widget.SeekBar
@@ -44,6 +45,9 @@ import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.showToast
 import com.sphere.shortvideos.toJson
 import com.sphere.shortvideos.unlockIndex
+import com.sphere.shortvideos.playback.BackRecommendGate
+import com.sphere.shortvideos.playback.DramaIntroOverlayController
+import com.sphere.shortvideos.playback.DramaPlayMetricsTracker
 import com.sphere.shortvideos.view.AnimViewHelper
 import com.sphere.shortvideos.view.SpineHelper
 import com.ss.ttvideoengine.Resolution
@@ -79,10 +83,34 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
     private val speedArr = arrayOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
     private var isForceShowAd: Boolean = false
     private var lastIsEven: Boolean = false
+    private var hasSelectedFirstEpisode: Boolean = false
     private var dialogNum = 0
+    private var pageEnteredAtMs: Long = 0L
     private var pageResumeAtMs: Long = 0L
-    private val completedEpisodes70 = mutableSetOf<Int>()
     private var isCheckingBackRecommend = false
+    private val backRecommendWatchTimer = BackRecommendGate.WatchTimer()
+    private var hasCompletedInitialLongHide = false
+    private var isImmersiveMode = false
+    private var autoAdvanceInImmersiveUntilMs = 0L
+    private val introController by lazy {
+        DramaIntroOverlayController(
+            scope = lifecycleScope,
+            container = binding.layoutDramaIntro,
+            titleView = binding.tvDramaIntroTitle,
+            metaView = binding.tvDramaIntroMeta,
+            descView = binding.tvDramaIntroDesc,
+            toggleView = binding.tvDramaIntroToggle,
+            duplicateTitleView = binding.textName,
+            onVisibilityChanged = { syncBottomScrimVisibility() },
+            onExpandedChanged = { expanded ->
+                if (expanded) {
+                    controlViewHideJob?.cancel()
+                } else {
+                    schedulePangleControlHide()
+                }
+            },
+        )
+    }
 
     private val dialogLifecycleCallbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentCreated(fm: FragmentManager, f: Fragment, savedInstanceState: Bundle?) {
@@ -107,6 +135,7 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
             runCatching {
                 dialogNum = DialogFragmentDisplayHelper.countShowingPauseDialogFragments(supportFragmentManager)
                 if (dialogNum > 0) {
+                    backRecommendWatchTimer.onPlayingChanged(false)
                     detailFragment?.pausePlay()
                 } else {
                     reStartPlay()
@@ -119,10 +148,14 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
 
     @SuppressLint("SetTextI18n")
     override fun initUI() {
+        pageEnteredAtMs = SystemClock.elapsedRealtime()
+        hasSelectedFirstEpisode = false
         initSeekbarAnim()
         bindClick()
         supportFragmentManager.registerFragmentLifecycleCallbacks(dialogLifecycleCallbacks, true)
-        DramaRecommendPool.prefetch()
+        if (BackRecommendGate.canShowInSession()) {
+            DramaRecommendPool.prefetch()
+        }
         supportFragmentManager.setFragmentResultListener(BackRecommendDialogFragment.REQUEST_KEY, this) { _, result ->
             val target = BundleCompat.getParcelable(result, BackRecommendDialogFragment.RESULT_SHORT_PLAY, ShortPlay::class.java)
             // singleTop：必须先 finish，否则 startActivity 会复用当前页走 onNewIntent
@@ -171,10 +204,7 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                     override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
                     override fun onStopTrackingTouch(seekBar: SeekBar?) {
                         detailFragment?.setCurrentPlayTimeSeconds(seekBar?.progress ?: 0)
-                        controlViewHideJob = lifecycleScope.launch(Dispatchers.Main) {
-                            delay(5000L)
-                            binding.groupControl.visibility = View.INVISIBLE
-                        }
+                        schedulePangleControlHide()
                     }
                 })
                 onProgressChanged = { progress, max ->
@@ -191,16 +221,18 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                 }
                 binding.textName.text = item.title ?: ""
                 binding.textPlayEp.text = "Ep.${currentIndex} | Eps.${item.total}"
-                binding.btnEp.setOnClickListener {
-                    episodeEntity?.let { data ->
-                        detailFragment?.pausePlay()
-                        showIndexSelectorDialog(item, currentIndex, data, onChoose = { index ->
-                            detailFragment?.startPlayIndex(index)
-                        }, onCancel = {
-                            detailFragment?.startPlay()
-                        })
-                    }
-                }
+                val stateText = getString(
+                    if (item.progressState == ShortPlay.PROGRESS_STATE_END) R.string.completed else R.string.drama_ongoing
+                )
+                val categoryText = item.categories?.firstOrNull()?.name?.takeIf { it.isNotBlank() }
+                val metaText = listOfNotNull(stateText, categoryText, "Eps.${item.total}").joinToString(" · ")
+                introController.bindDrama(
+                    id = "pangle_${item.id}",
+                    episode = currentIndex,
+                    title = item.title.orEmpty(),
+                    meta = metaText,
+                    description = item.desc.orEmpty(),
+                )
                 binding.layoutPlayList.setOnClickListener {
                     episodeEntity?.let { data ->
                         detailFragment?.pausePlay()
@@ -210,6 +242,12 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                             detailFragment?.startPlay()
                         })
                     }
+                }
+                binding.btnImmersive.setOnClickListener {
+                    enterPangleImmersiveMode(manual = true)
+                }
+                binding.btnImmersiveExit.setOnClickListener {
+                    exitPangleImmersiveMode(rescheduleHide = true)
                 }
                 binding.btnCollect.setOnClickListener {
                     isCollected = !isCollected
@@ -304,16 +342,14 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                             lastWatchTime = System.currentTimeMillis()
                         }
                     }
-                    if (duration > 0 && currentPlayTime >= (duration * 0.7f)) {
-                        if (completedEpisodes70.add(index)) {
-                            localEvent("drame_num", hashMapOf(
-                                "num" to completedEpisodes70.size,
-                                "index" to index,
-                                "drama_id" to (shortPlay?.id ?: ""),
-                                "name" to (shortPlay?.title ?: ""),
-                            ))
-                        }
-                    }
+                    DramaPlayMetricsTracker.reportProgress(
+                        source = "pangle",
+                        dramaId = shortPlay?.id?.toString().orEmpty(),
+                        dramaName = shortPlay?.title.orEmpty(),
+                        episode = index,
+                        progress = currentPlayTime.toLong(),
+                        duration = duration.toLong(),
+                    )
                 }
 
                 override fun onPlayFailed(e: PSSDK.ErrorInfo?): Boolean {
@@ -333,11 +369,27 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                     currentIndex = index
                     lifecycleScope.launch(Dispatchers.Main) {
                         binding.textPlayEp.text = "Ep.${currentIndex} | Eps.${shortPlay.total}"
+                        introController.onEpisodeSelected(index)
                     }
                     val lastEven = lastIsEven
                     val currentIsEven = index % 2 == 0
                     lastIsEven = currentIsEven
                     AdUtils.preloadUnlock()
+                    if (!hasSelectedFirstEpisode) {
+                        // 刚进入详情页落地首集，不算切集，不弹切集插屏广告
+                        hasSelectedFirstEpisode = true
+                        episodeEntity?.let { updateEpisodeData(shortPlay, it, index) }
+                        return
+                    }
+                    val elapsedSinceEnterMs = if (pageEnteredAtMs > 0L) {
+                        SystemClock.elapsedRealtime() - pageEnteredAtMs
+                    } else {
+                        Long.MAX_VALUE
+                    }
+                    if (elapsedSinceEnterMs < ENTER_PAGE_SWITCH_AD_GRACE_MS) {
+                        episodeEntity?.let { updateEpisodeData(shortPlay, it, index) }
+                        return
+                    }
                     if (isOddGreaterThanRemote(index))
                         localEvent("ad_chance", hashMapOf("ad_pos_id" to "dlmsf_switch_int"))
                     if (AdUtils.isUnlockAdHaveCache()) {
@@ -389,28 +441,43 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                     }
                     when (playbackState) {
                         PSSDK.PLAYBACK_STATE_PAUSE -> {
+                            backRecommendWatchTimer.onPlayingChanged(false)
                             HelperRewardShow.pauseMoneyProgress()
                             MoneyCacheHelper.stopWatchVideo()
                             controlViewHideJob?.cancel()
-                            binding.groupControl.visibility = View.VISIBLE
-                            changeSeekbarSize(true)
+                            val keepImmersive = isImmersiveMode &&
+                                dialogNum <= 0 &&
+                                SystemClock.elapsedRealtime() < autoAdvanceInImmersiveUntilMs
+                            if (!keepImmersive) {
+                                exitPangleImmersiveMode(rescheduleHide = false)
+                                changeSeekbarSize(true)
+                            }
                         }
 
                         PSSDK.PLAYBACK_STATE_PLAY -> {
+                            backRecommendWatchTimer.onPlayingChanged(true)
                             HelperRewardShow.playMoneyProgress()
                             MoneyCacheHelper.startWatchVideo()
                             changeSeekbarSize(false)
-                            controlViewHideJob = lifecycleScope.launch(Dispatchers.Main) {
-                                delay(5000L)
-                                binding.groupControl.visibility = View.INVISIBLE
+                            autoAdvanceInImmersiveUntilMs = 0L
+                            if (!isImmersiveMode) {
+                                schedulePangleControlHide()
                             }
                         }
                     }
                 }
 
                 override fun onVideoPlayCompleted(shortPlay: ShortPlay?, index: Int) {
+                    backRecommendWatchTimer.onPlayingChanged(false)
                     MoneyCacheHelper.stopWatchVideo()
                     HelperRewardShow.pauseMoneyProgress()
+                    val hasNextEpisode = index < (shortPlay?.total ?: 0)
+                    if (isImmersiveMode && hasNextEpisode) {
+                        // 自动续播下一集期间维持沉浸式，避免播完切换瞬间闪出控制栏
+                        autoAdvanceInImmersiveUntilMs = SystemClock.elapsedRealtime() + 2_500L
+                    } else if (!hasNextEpisode) {
+                        exitPangleImmersiveMode(rescheduleHide = false)
+                    }
                 }
 
                 override fun onEnterImmersiveMode() = Unit
@@ -448,6 +515,8 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
     }
 
     override fun onPause() {
+        backRecommendWatchTimer.onPlayingChanged(false)
+        introController.onPause()
         super.onPause()
         if (pageResumeAtMs > 0L) {
             val staySec = ((System.currentTimeMillis() - pageResumeAtMs) / 1000L).toInt().coerceAtLeast(0)
@@ -461,6 +530,65 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                 database.historyDao().upsert(it)
             }
         }
+    }
+
+    private fun schedulePangleControlHide() {
+        controlViewHideJob?.cancel()
+        if (isImmersiveMode || introController.isExpandedNow) return
+        val delayMs = if (!hasCompletedInitialLongHide && introController.isFeaturedPeriod) 12_000L else 5_000L
+        controlViewHideJob = lifecycleScope.launch(Dispatchers.Main) {
+            delay(delayMs)
+            enterPangleImmersiveMode(manual = false)
+        }
+    }
+
+    private fun enterPangleImmersiveMode(manual: Boolean = false) {
+        controlViewHideJob?.cancel()
+        hasCompletedInitialLongHide = true
+        isImmersiveMode = true
+        binding.groupControl.visibility = View.INVISIBLE
+        val h = binding.layoutPlayList.height
+        val lp = binding.layoutPlayList.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+        val drop = if (h > 0) (h + (lp?.bottomMargin ?: 0)).toFloat() else 48f * resources.displayMetrics.density
+        introController.onControlsVisibilityChanged(visible = false, dropOffsetPx = drop, forceHide = manual)
+        syncBottomScrimVisibility()
+        setImmersiveExitVisible(true)
+    }
+
+    private fun exitPangleImmersiveMode(rescheduleHide: Boolean = false) {
+        controlViewHideJob?.cancel()
+        isImmersiveMode = false
+        autoAdvanceInImmersiveUntilMs = 0L
+        binding.groupControl.visibility = View.VISIBLE
+        introController.onControlsVisibilityChanged(visible = true, dropOffsetPx = 0f)
+        syncBottomScrimVisibility()
+        setImmersiveExitVisible(false)
+        if (rescheduleHide) {
+            schedulePangleControlHide()
+        }
+    }
+
+    private fun setImmersiveExitVisible(visible: Boolean) {
+        val target = binding.btnImmersiveExit
+        target.animate().cancel()
+        if (visible) {
+            if (!target.isVisible) {
+                target.alpha = 0f
+                target.isVisible = true
+                target.animate().alpha(0.72f).setDuration(180L).start()
+            } else {
+                target.alpha = 0.72f
+            }
+        } else {
+            target.isVisible = false
+            target.alpha = 0.72f
+        }
+    }
+
+    private fun syncBottomScrimVisibility() {
+        val controlsVisible = binding.groupControl.visibility == View.VISIBLE
+        val introVisible = binding.layoutDramaIntro.isVisible
+        binding.ownControlsScrim.isVisible = controlsVisible || introVisible
     }
 
     private fun bindClick() {
@@ -502,22 +630,18 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         })
         HelperRewardShow.registerConDialog(activity)
         HelperRewardShow.registerGetMoney(activity)
-        HelperRewardShow.animAddMoneyDurationInMill.observe(this, {
-            logError("animAddMoney -->$it --$this")
-            if (it > 0) {
-                AnimViewHelper.playCoinFlyWithHitAnim(binding.ivIconAnim,
-                    binding.iv1,
-                    durationMs = it,
-                    scaleTo = 1.5f,
-                    end = {
-                        HelperRewardShow.animAddMoneyDurationInMill.value = 0
-                    })
-            }
-        })
+        HelperRewardShow.observeFlyMoney(
+            owner = this,
+            startViewProvider = { binding.layoutPriceProgress },
+            targetViewProvider = { binding.iv1 },
+            capsuleViewProvider = { binding.layoutTop },
+            balanceTextViewProvider = { binding.tvCurMoney },
+        )
     }
 
     override fun onResume() {
         super.onResume()
+        introController.onResume()
         pageResumeAtMs = System.currentTimeMillis()
         localEvent("drame_page")
         AdUtils.run {
@@ -537,14 +661,18 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         if (isCheckingBackRecommend) return
         val current = shortPlay ?: return finish()
         if (supportFragmentManager.findFragmentByTag(BackRecommendDialogFragment.TAG) != null) return
+        if (!BackRecommendGate.shouldShow(backRecommendWatchTimer)) {
+            return finish()
+        }
         isCheckingBackRecommend = true
         lifecycleScope.launch(Dispatchers.Main) {
             val list = DramaRecommendPool.pickBackRecommend(current.id)
             isCheckingBackRecommend = false
             if (isFinishing || isDestroyed) return@launch
-            if (list.isEmpty() || supportFragmentManager.isStateSaved) {
+            if (list.isEmpty() || supportFragmentManager.isStateSaved || !BackRecommendGate.canShowInSession()) {
                 finish()
             } else {
+                BackRecommendGate.markShown()
                 BackRecommendDialogFragment.newInstance(list).show(supportFragmentManager, BackRecommendDialogFragment.TAG)
             }
         }
@@ -565,12 +693,18 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
     }
 
     override fun onDestroy() {
+        introController.release()
         supportFragmentManager.unregisterFragmentLifecycleCallbacks(dialogLifecycleCallbacks)
         super.onDestroy()
     }
 
     override fun onStop() {
+        backRecommendWatchTimer.onPlayingChanged(false)
         super.onStop()
         detailFragment?.pausePlay()
+    }
+
+    companion object {
+        private const val ENTER_PAGE_SWITCH_AD_GRACE_MS = 15_000L
     }
 }

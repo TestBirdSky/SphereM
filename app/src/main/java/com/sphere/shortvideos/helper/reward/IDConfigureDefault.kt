@@ -150,6 +150,6 @@ const val DEFAULT_ID_JSON = """
     { "min": 690000, "max": 717000, "reward": [1500] },
     { "min": 717000, "max": null, "reward": [300] }
   ],
-  "ad_interval": [2,4,2,1]
+  "ad_interval": [2, 1, 1, 2]
 }
 """

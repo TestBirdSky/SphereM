@@ -9,7 +9,8 @@ class IndexTabListAdapter(
     private val context: Context,
     private val indexTabDatas: MutableList<IndexTabData>,
     private val currentIndex: Int,
-    private val onItemClickCallback: (chooseIndex: Int) -> Unit
+    private val isLockedEpisode: (index: Int) -> Boolean = { false },
+    private val onItemClickCallback: (chooseIndex: Int) -> Unit,
 ) : RecyclerView.Adapter<IndexTabListAdapter.IndexTabVH>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): IndexTabVH {
@@ -29,10 +30,9 @@ class IndexTabListAdapter(
     inner class IndexTabVH(private val recyclerView: RecyclerView, private val onItemClickCallback: (chooseIndex: Int) -> Unit) : RecyclerView.ViewHolder(recyclerView) {
 
         fun bindData(tabData: IndexTabData, currentPlayingIndex: Int) {
-            recyclerView.setAdapter(IndexListAdapter(context, tabData, currentPlayingIndex, onItemClickCallback))
+            recyclerView.setAdapter(
+                IndexListAdapter(context, tabData, currentPlayingIndex, isLockedEpisode, onItemClickCallback)
+            )
         }
     }
 }
-
-
-

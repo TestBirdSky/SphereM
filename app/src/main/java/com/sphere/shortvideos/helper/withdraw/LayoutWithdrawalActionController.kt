@@ -6,6 +6,7 @@ import android.text.SpannableString
 import android.text.TextWatcher
 import android.text.style.AbsoluteSizeSpan
 import android.view.View
+import android.widget.Toast
 import androidx.core.graphics.toColorInt
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
@@ -96,9 +97,6 @@ class LayoutWithdrawalActionController(
      */
     fun handleMainWithdrawClick(fragmentManager: FragmentManager): Boolean {
         val input = binding.etMoney.text?.toString()?.trim().orEmpty()
-        if (input.isEmpty()) return false
-
-        val amount = parseAmountNumber(input) ?: return false
         val pair = WithdrawAmountHelper.fetchCurMoneyAndGetMoneyMinValue()
         val balance = pair.first
         val minWithdraw = pair.second
@@ -114,6 +112,23 @@ class LayoutWithdrawalActionController(
                 }
             }
         }
+        if (input.isEmpty()) {
+            if (balance + EPSILON < minWithdraw) {
+                DialogFragmentDisplayHelper.show(fragmentManager, InsufficientRevDialogFragment().apply {
+                    onClaim = {
+                        jumpForyou()
+                    }
+                }, "insufficient_rev")
+                return true
+            }
+            Toast.makeText(host, host.getString(R.string.enter_withdrawal_amount), Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        val amount = parseAmountNumber(input) ?: run {
+            Toast.makeText(host, host.getString(R.string.enter_withdrawal_amount), Toast.LENGTH_SHORT).show()
+            return false
+        }
         if (amount + EPSILON < minWithdraw) {
             DialogFragmentDisplayHelper.show(fragmentManager, MakingMoneyDialogFragment().apply {
                 onClaim = {
@@ -127,7 +142,7 @@ class LayoutWithdrawalActionController(
                 onClaim = {
                     jumpForyou()
                 }
-            })
+            }, "insufficient_rev")
             return true
         }
 
@@ -154,11 +169,8 @@ class LayoutWithdrawalActionController(
     }
 
     private fun updateMainWithdrawButton(mainWithdrawButton: View) {
-        val hasInput = binding.etMoney.text?.toString()?.trim().orEmpty().isNotEmpty()
-        mainWithdrawButton.isEnabled = hasInput
-        mainWithdrawButton.setBackgroundResource(
-            if (hasInput) R.drawable.shape_bg_ye else R.drawable.shape_bg_withdraw_disabled,
-        )
+        mainWithdrawButton.isEnabled = true
+        mainWithdrawButton.setBackgroundResource(R.drawable.shape_bg_ye)
     }
 
     private fun resolveUnitSymbol(): String = WithdrawAmountHelper.resolveMoneyUnit()

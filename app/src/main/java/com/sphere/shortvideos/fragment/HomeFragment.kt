@@ -27,6 +27,7 @@ import com.sphere.shortvideos.view.initView
 import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentHomeBinding
 import com.sphere.shortvideos.helper.DramaRecommendPool
+import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.nextView
 import com.sphere.shortvideos.vm.MainViewModel
@@ -217,10 +218,19 @@ class HomeFragment : GenericFragment<FragmentHomeBinding>() {
         activity?.let {
             binding.layoutMoney.initView(it as MainActivity,"list")
         }
-        viewModel.curGetMoneyStr.observe(viewLifecycleOwner) { pair ->
-            binding.layoutMoney.tvCurMoney.text = pair.first
-            binding.layoutMoney.refreshViewTagMoney(pair.second)
+        HelperRewardShow.curGetMoneyAnimLiveData.observe(viewLifecycleOwner) { moneyText ->
+            binding.layoutMoney.tvCurMoney.text = moneyText
         }
+        HelperRewardShow.curMoneyNeedAnimLiveData.observe(viewLifecycleOwner) { needText ->
+            binding.layoutMoney.refreshViewTagMoney(needText)
+        }
+        HelperRewardShow.observeFlyMoney(
+            owner = viewLifecycleOwner,
+            startViewProvider = { null },
+            targetViewProvider = { binding.layoutMoney.ivPack },
+            capsuleViewProvider = { binding.layoutMoney.layout },
+            balanceTextViewProvider = { binding.layoutMoney.tvCurMoney },
+        )
     }
 
 }

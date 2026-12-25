@@ -120,7 +120,8 @@ object AdUtils {
                    dismiss: () -> Unit = {},
                    noAd: () -> Unit = {},
                    adPosId: String,
-                   isRate: () -> Unit = {}) {
+                   isRate: () -> Unit = {},
+                   onAdShowed: () -> Unit = {}) {
         isRate.invoke()
         if (DramaIntAdHelper.fetchIsShowRateAd().not()) {
             logError("fetchIsShowRateAd failed-->")
@@ -130,7 +131,7 @@ object AdUtils {
         }
         val holder = selectBestHolder(unlockHolders())
         if (holder != null) {
-            holder.showFullAd(activity, onAdDismissed = dismiss, adPosId = adPosId)
+            holder.showFullAd(activity, onAdDismissed = dismiss, onAdShowed = onAdShowed, adPosId = adPosId)
         } else {
             reportAdImpressionFail(adPosId, "nocache")
             noAd.invoke()
@@ -229,6 +230,8 @@ object AdUtils {
     }
 
     fun isUnlockAdHaveCache() = unlockHolders().any { it.isAdHaveCache() }
+
+    fun isRewardAdHaveCache() = rewardBidHolders().any { it.isAdHaveCache() }
 
     fun showUnlockAd(activity: GenericActivity,
                      adPosId: String,

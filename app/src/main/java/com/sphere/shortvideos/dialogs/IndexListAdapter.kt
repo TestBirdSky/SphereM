@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.databinding.ItemEpisodeIndexBinding
@@ -19,7 +20,8 @@ class IndexListAdapter(
     private val context: Context,
     private val indexTabData: IndexTabData,
     private val currentIndex: Int,
-    private val onItemClickCallback: (chooseIndex: Int) -> Unit
+    private val isLockedEpisode: (index: Int) -> Boolean = { false },
+    private val onItemClickCallback: (chooseIndex: Int) -> Unit,
 ) : RecyclerView.Adapter<IndexListAdapter.ViewHolder>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -33,6 +35,7 @@ class IndexListAdapter(
             root.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(context, if (currentIndex == index) R.color.color_primary else R.color.color_dark_gery))
             itemText.text = "$index"
+            ivAdBadge.isVisible = isLockedEpisode(index)
         }
         holder.itemView.setOnClickListener {
             onItemClickCallback.invoke(index)

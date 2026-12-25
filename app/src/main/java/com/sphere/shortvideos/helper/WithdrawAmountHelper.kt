@@ -131,7 +131,8 @@ object WithdrawAmountHelper {
 
     fun fetchGetMoneyProgress(): Int {
         val pa = fetchCurMoneyAndGetMoneyMinValue()
-        return ((pa.first / pa.second) * 100).toInt()
+        if (pa.second <= 0.0) return 0
+        return ((pa.first / pa.second) * 100).toInt().coerceIn(0, 100)
     }
 
     fun fetchCurMoneyAndGetMoneyMinValue(): Pair<Double, Double> {

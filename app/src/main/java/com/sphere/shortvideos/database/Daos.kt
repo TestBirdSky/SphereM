@@ -14,8 +14,14 @@ interface DramaHistoryDao {
     @Query("SELECT * FROM drama_history_table WHERE dramaId = :id AND isPangle = :isPangle LIMIT 1")
     suspend fun getItemById(id: String, isPangle: Boolean = true): DramaHistoryEntity?
 
+    @Query("SELECT * FROM drama_history_table WHERE isPangle = :isPangle")
+    suspend fun getAllBySource(isPangle: Boolean): List<DramaHistoryEntity>
+
     @Query("SELECT * FROM drama_history_table ORDER BY lastWatchTime DESC LIMIT 1")
     suspend fun getLastHistory(): DramaHistoryEntity?
+
+    @Query("SELECT * FROM drama_history_table WHERE isPangle = :isPangle ORDER BY lastWatchTime DESC LIMIT 1")
+    suspend fun getLastHistoryBySource(isPangle: Boolean): DramaHistoryEntity?
 
     @Query("SELECT * FROM drama_history_table ORDER BY lastWatchTime DESC")
     fun getAll(): Flow<List<DramaHistoryEntity>>

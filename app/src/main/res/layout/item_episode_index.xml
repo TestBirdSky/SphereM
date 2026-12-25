@@ -22,4 +22,18 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:text="1" />
 
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/iv_ad_badge"
+        android:layout_width="18dp"
+        android:layout_height="11dp"
+        android:layout_marginTop="2dp"
+        android:layout_marginEnd="2dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_ad_tag"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:visibility="visible" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

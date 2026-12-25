@@ -23,7 +23,9 @@ import com.sphere.shortvideos.view.refreshViewTagMoney
 import com.sphere.shortvideos.databinding.FragmentProfileBinding
 import com.sphere.shortvideos.fragment.adapters.HistoryAdapter
 import com.sphere.shortvideos.fromJson
+import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.nextView
+import com.sphere.shortvideos.playback.OwnMediaCache
 import com.sphere.shortvideos.showToast
 import com.sphere.shortvideos.view.AnimViewHelper
 import com.sphere.shortvideos.vm.MainViewModel
@@ -47,6 +49,9 @@ class ProfileFragment : GenericFragment<FragmentProfileBinding>() {
         AnimViewHelper.applyPressGrayOverlay(binding.btnPrivacy)
         binding.btnClearCache.setOnClickListener {
             PSSDK.clearLocalCache()
+            lifecycleScope.launch(Dispatchers.IO) {
+                OwnMediaCache.clearCache()
+            }
             binding.textCacheSize.text = "0 B"
             requireContext().showToast(R.string.cache_cleared)
         }
@@ -94,20 +99,27 @@ class ProfileFragment : GenericFragment<FragmentProfileBinding>() {
 
     private fun getPSSdkCache(): Long = runCatching {
         val sdkDir = File(requireContext().cacheDir, "pssdk")
-        if (!sdkDir.exists()) return 0L
-        val fileList = sdkDir.walkTopDown().filter { it.isFile }
-        val totalSize = fileList.sumOf { it.length() }
-        return@runCatching totalSize
+        val pangleSize = if (!sdkDir.exists()) 0L else sdkDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        pangleSize + OwnMediaCache.cacheSizeBytes(requireContext())
     }.getOrNull() ?: 0L
 
     private fun registerLV() {
         activity?.let {
             binding.layoutMoney.initView(it as MainActivity, "perfil")
         }
-        viewModel.curGetMoneyStr.observe(this) { pair ->
-            binding.layoutMoney.tvCurMoney.text = pair.first
-            binding.layoutMoney.refreshViewTagMoney(pair.second)
+        HelperRewardShow.curGetMoneyAnimLiveData.observe(viewLifecycleOwner) { moneyText ->
+            binding.layoutMoney.tvCurMoney.text = moneyText
         }
+        HelperRewardShow.curMoneyNeedAnimLiveData.observe(viewLifecycleOwner) { needText ->
+            binding.layoutMoney.refreshViewTagMoney(needText)
+        }
+        HelperRewardShow.observeFlyMoney(
+            owner = viewLifecycleOwner,
+            startViewProvider = { null },
+            targetViewProvider = { binding.layoutMoney.ivPack },
+            capsuleViewProvider = { binding.layoutMoney.layout },
+            balanceTextViewProvider = { binding.layoutMoney.tvCurMoney },
+        )
     }
 
 }

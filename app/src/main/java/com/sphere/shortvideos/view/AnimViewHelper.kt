@@ -7,7 +7,17 @@ import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.animation.ValueAnimator
 import android.animation.AnimatorListenerAdapter
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -715,6 +725,180 @@ object AnimViewHelper {
                 }, startDelayMs)
             }
         }
+    }
+
+    /**
+     * 方案 B：双轨 S 型钞票彩带 + 3D 翻飞 + 星点拖尾 + 钱包胶囊扫光与弹性连击。
+     * @param startView 起点 View（如进度圈、任务图标）；若不可见或宽高为 0 则自动回退至屏幕中右侧。
+     * @param targetView 钞票最终汇入的图标 View（如左上角钞票图标或顶部钱包图标）。
+     * @param capsuleView 可选的胶囊/容器 View，命中时播放斜向金色扫光 + 整体微弹。
+     * @param balanceTextView 可选的余额文字 View，命中时轻微弹跳增强反馈。
+     * @param isLarge true 为大额（18 张，激励广告/多倍/欢迎奖），false 为小额（10 张，进度/普通任务）。
+     * @param deltaText 起点上浮的金色 "+金额" 飘字，可为 null。
+     * @param onFirstHit 首批钞票到达目标时回调（用于同步启动余额数字滚动）。
+     * @param end 全部动画结束回调。
+     */
+    fun playMoneyRibbonAnim(
+        startView: View?,
+        targetView: View,
+        capsuleView: View? = null,
+        balanceTextView: View? = null,
+        isLarge: Boolean = true,
+        deltaText: String? = null,
+        onFirstHit: (() -> Unit)? = null,
+        end: (() -> Unit)? = null,
+    ) {
+        val anchor = startView ?: targetView
+        anchor.post {
+            if (!targetView.isAttachedToWindow) {
+                onFirstHit?.invoke()
+                end?.invoke()
+                return@post
+            }
+            val rootView = (targetView.rootView as? ViewGroup) ?: run {
+                onFirstHit?.invoke()
+                end?.invoke()
+                return@post
+            }
+            val rootLoc = IntArray(2)
+            rootView.getLocationInWindow(rootLoc)
+
+            val endLoc = IntArray(2)
+            targetView.getLocationInWindow(endLoc)
+            val endX = endLoc[0] - rootLoc[0] + targetView.width / 2f
+            val endY = endLoc[1] - rootLoc[1] + targetView.height / 2f
+
+            val hasValidStart = startView != null && startView.isAttachedToWindow &&
+                startView.width > 0 && startView.height > 0 &&
+                startView.visibility != View.GONE &&
+                (startView.parent as? View)?.isShown != false
+            val startX: Float
+            val startY: Float
+            if (hasValidStart) {
+                val startLoc = IntArray(2)
+                startView!!.getLocationInWindow(startLoc)
+                startX = startLoc[0] - rootLoc[0] + startView.width / 2f
+                startY = startLoc[1] - rootLoc[1] + startView.height / 2f
+            } else {
+                startX = rootView.width * 0.82f
+                startY = rootView.height * 0.52f
+            }
+
+            SoundHelper.playCoinShrink(targetView.context)
+
+            val overlayView = MoneyRibbonAnimView(targetView.context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+            }
+            rootView.addView(overlayView)
+
+            val shineTarget = capsuleView ?: targetView
+            overlayView.start(
+                startX = startX,
+                startY = startY,
+                endX = endX,
+                endY = endY,
+                isLarge = isLarge,
+                deltaText = deltaText,
+                onFirstHit = {
+                    playWalletShineSweep(shineTarget)
+                    onFirstHit?.invoke()
+                },
+                onWaveHit = {
+                    playHitPulseAnim(targetView, hitScale = 1.24f, hitDurationMs = 190L)
+                    if (capsuleView != null && capsuleView !== targetView) {
+                        playHitPulseAnim(capsuleView, hitScale = 1.06f, hitDurationMs = 180L)
+                    }
+                    if (balanceTextView != null && balanceTextView !== targetView && balanceTextView !== capsuleView) {
+                        playHitPulseAnim(balanceTextView, hitScale = 1.12f, hitDurationMs = 190L)
+                    }
+                },
+                onComplete = end,
+            )
+        }
+    }
+
+    /**
+     * 金额胶囊斜向金色扫光（基于 ViewOverlay，不改任何布局 XML，动画结束自动移除）
+     */
+    fun playWalletShineSweep(targetView: View, durationMs: Long = 460L) {
+        targetView.post {
+            if (!targetView.isAttachedToWindow || targetView.width <= 0 || targetView.height <= 0) return@post
+            val w = targetView.width
+            val h = targetView.height
+            val sweepDrawable = CapsuleShineDrawable(w, h)
+            sweepDrawable.setBounds(0, 0, w, h)
+            targetView.overlay.add(sweepDrawable)
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = durationMs
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { anim ->
+                    sweepDrawable.progress = anim.animatedValue as Float
+                    sweepDrawable.invalidateSelf()
+                    targetView.invalidate()
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        targetView.overlay.remove(sweepDrawable)
+                    }
+
+                    override fun onAnimationCancel(animation: Animator) {
+                        targetView.overlay.remove(sweepDrawable)
+                    }
+                })
+                start()
+            }
+        }
+    }
+
+    private class CapsuleShineDrawable(
+        private val viewWidth: Int,
+        private val viewHeight: Int,
+    ) : Drawable() {
+        var progress: Float = 0f
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val clipPath = Path()
+        private val boundsRect = RectF(0f, 0f, viewWidth.toFloat(), viewHeight.toFloat())
+        private val radius = viewHeight * 0.5f
+
+        init {
+            clipPath.addRoundRect(boundsRect, radius, radius, Path.Direction.CW)
+        }
+
+        override fun draw(canvas: Canvas) {
+            val bandW = (viewWidth * 0.34f).coerceAtLeast(viewHeight.toFloat())
+            val startX = -bandW + (viewWidth + bandW * 2f) * progress
+            paint.shader = LinearGradient(
+                startX,
+                0f,
+                startX + bandW,
+                viewHeight.toFloat(),
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    Color.argb(185, 255, 236, 138),
+                    Color.TRANSPARENT,
+                ),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+            canvas.save()
+            canvas.clipPath(clipPath)
+            canvas.drawRect(boundsRect, paint)
+            canvas.restore()
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
     }
 
     /**

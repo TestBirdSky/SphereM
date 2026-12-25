@@ -235,6 +235,15 @@
     <string name="date">Date</string>
     <string name="amount">Amount</string>
     <string name="status">Status</string>
+    <string name="cancel">Cancel</string>
+    <string name="earn_more">Earn More</string>
+    <string name="continue_watching">Continue Watching</string>
+    <string name="continue_watch_action">Continue</string>
+    <string name="continue_watching_subtitle">Pick up right where you left off</string>
+    <string name="only_basic_reward">Only %1$s</string>
+    <string name="challenge_for_reward">Challenge for %1$s</string>
+    <string name="intro_more">More</string>
+    <string name="intro_less">Less</string>
 
 
 </resources>

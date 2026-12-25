@@ -8,6 +8,7 @@ import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import com.sphere.shortvideos.baseui.GenericActivity
+import com.sphere.shortvideos.data.own.OwnPreloadCache
 import com.sphere.shortvideos.helper.AppHelper
 import com.sphere.shortvideos.helper.EventData
 import com.sphere.shortvideos.helper.ad.AdUtils
@@ -57,11 +58,18 @@ class LoadingViewModel : ViewModel() {
                         }
                         AdUtils.preloadUnlock()
                         AdUtils.preloadReward()
-                        AdUtils.showLaunchAd(activity, onAdDismissed = {
-                            AdUtils.preloadUnlock()
-                            AdUtils.preloadReward()
-                            nextLiveData.postValue(true)
-                        }, adPosId = posiIdName)
+                        AdUtils.showLaunchAd(
+                            activity,
+                            onAdShowed = {
+                                OwnPreloadCache.preloadForYouIfEmpty()
+                            },
+                            onAdDismissed = {
+                                AdUtils.preloadUnlock()
+                                AdUtils.preloadReward()
+                                nextLiveData.postValue(true)
+                            },
+                            adPosId = posiIdName,
+                        )
                     }
                 } else if (num % 10 == 0) {
                     preload()

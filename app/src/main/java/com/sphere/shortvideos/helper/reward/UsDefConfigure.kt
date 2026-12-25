@@ -147,6 +147,6 @@ const val DEFAULT_US_JSON = """
     { "min": 46, "max": 47.8, "reward": [0.1] },
     { "min": 47.8, "max": null, "reward": [0.002] }
   ],
-  "ad_interval": [2, 4, 2, 1]
+  "ad_interval": [2, 1, 1, 2]
 }
 """

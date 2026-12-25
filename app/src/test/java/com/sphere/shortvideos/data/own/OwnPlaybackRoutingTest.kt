@@ -43,4 +43,21 @@ class OwnPlaybackRoutingTest {
         assertEquals(listOf(low.primaryUrl, low.backupUrl, high.primaryUrl),
             listOf(high, low).playbackChoices("360").map { it.url })
     }
+
+    @Test
+    fun autoModePrefers540pFastStartupOver1080p() {
+        val fullHd = EpisodeStream(width = 1080, height = 1920, resolution = "1080P", bitrate = 4000,
+            primaryUrl = "https://example.com/1080")
+        val hd = EpisodeStream(width = 720, height = 1280, resolution = "720P", bitrate = 2000,
+            primaryUrl = "https://example.com/720")
+        val fast540 = EpisodeStream(width = 540, height = 960, resolution = "540P", bitrate = 1100,
+            primaryUrl = "https://example.com/540")
+        val low360 = EpisodeStream(width = 360, height = 640, resolution = "360P", bitrate = 600,
+            primaryUrl = "https://example.com/360")
+
+        assertEquals(
+            listOf(fast540.primaryUrl, hd.primaryUrl, low360.primaryUrl, fullHd.primaryUrl),
+            listOf(fullHd, low360, hd, fast540).playbackChoices(null).map { it.url },
+        )
+    }
 }

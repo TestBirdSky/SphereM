@@ -215,4 +215,13 @@
     <string name="withdraw_ready_message">Usaha Anda membuahkan hasil! Anda telah mengumpulkan %s dan siap menarik.</string>
     <string name="withdraw_ready_later">Nanti saja</string>
     <string name="withdraw_ready_claim">Klaim hadiah</string>
+    <string name="cancel">Batal</string>
+    <string name="earn_more">Hasilkan Lebih</string>
+    <string name="continue_watching">Lanjutkan Menonton</string>
+    <string name="continue_watch_action">Lanjut</string>
+    <string name="continue_watching_subtitle">Lanjutkan dari terakhir kali ditonton</string>
+    <string name="only_basic_reward">Hanya %1$s</string>
+    <string name="challenge_for_reward">Tantang untuk %1$s</string>
+    <string name="intro_more">Selengkapnya</string>
+    <string name="intro_less">Ringkas</string>
 </resources>

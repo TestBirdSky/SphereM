@@ -213,4 +213,13 @@
     <string name="date">التاريخ</string>
     <string name="amount">المبلغ</string>
     <string name="status">الحالة</string>
+    <string name="cancel">إلغاء</string>
+    <string name="earn_more">اكسب المزيد</string>
+    <string name="continue_watching">متابعة المشاهدة</string>
+    <string name="continue_watch_action">متابعة</string>
+    <string name="continue_watching_subtitle">استكمل من حيث توقفت</string>
+    <string name="only_basic_reward">فقط %1$s</string>
+    <string name="challenge_for_reward">تحدَّ مقابل %1$s</string>
+    <string name="intro_more">المزيد</string>
+    <string name="intro_less">أقل</string>
 </resources>

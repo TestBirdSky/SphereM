@@ -23,7 +23,7 @@ const val DEFAULT_WITHDRAWAL_ACTION_JSON = """
     60,
     80
   ],
-  "pop_ad_logic":0
+  "pop_ad_logic":1
 }
 """
 

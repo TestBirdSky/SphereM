@@ -1,5 +1,6 @@
 package com.sphere.shortvideos.dialogs
 
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -52,24 +53,23 @@ class NormalCongratulateDialogFragment : DialogFragment() {
         binding.tvPro.text = des
         binding.progressView.progress = WithdrawAmountHelper.fetchGetMoneyProgress()
         binding.tvRewardValue.text = adRvReward.second
-        if (use164Logic) {
-            binding.btnNormal.visibility = View.GONE
-            binding.tvMoney.setText(R.string.claim_rewards)
-        }
+        binding.btnNormal.text = getString(
+            R.string.only_basic_reward,
+            WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(adRvReward.first),
+        )
+        binding.btnNormal.paintFlags = binding.btnNormal.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        // 只保留多倍领取按钮与关闭按钮，隐藏单倍基础奖励入口
+        binding.btnNormal.visibility = View.GONE
+        binding.tvMoney.setText(R.string.v_pri)
         binding.ivClose.setOnClickListener {
             onClose?.invoke(adRvReward.first)
             localEvent("money_pop_close")
             dismissAllowingStateLoss()
         }
-        binding.btnNormal.setOnClickListener {
-            onNormalClick?.invoke(adRvReward.first)
-            dismissAllowingStateLoss()
-            localEvent("money_pop_1x")
-        }
         AnimViewHelper.applyPressBounceEffect(binding.btnClaim)
         binding.btnClaim.setOnClickListener {
-            localEvent(if (use164Logic) "money_pop_1x" else "money_pop_2x")
-            onClaim?.invoke(if (use164Logic) adRvReward.first else adRvReward.first * 2)
+            localEvent("money_pop_2x")
+            onClaim?.invoke(adRvReward.first * 2)
             dismissAllowingStateLoss()
         }
         localEvent("money_pop")

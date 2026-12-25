@@ -213,4 +213,13 @@
     <string name="date">วันที่</string>
     <string name="amount">จำนวนเงิน</string>
     <string name="status">สถานะ</string>
+    <string name="cancel">ยกเลิก</string>
+    <string name="earn_more">หาเพิ่ม</string>
+    <string name="continue_watching">ดูต่อ</string>
+    <string name="continue_watch_action">ดูต่อ</string>
+    <string name="continue_watching_subtitle">รับชมต่อจากตอนที่ค้างไว้</string>
+    <string name="only_basic_reward">เพียง %1$s</string>
+    <string name="challenge_for_reward">ท้าทายเพื่อรับ %1$s</string>
+    <string name="intro_more">เพิ่มเติม</string>
+    <string name="intro_less">ย่อ</string>
 </resources>

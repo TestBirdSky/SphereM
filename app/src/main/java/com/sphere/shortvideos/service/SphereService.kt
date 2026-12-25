@@ -24,17 +24,14 @@ class SphereService : Service() {
         var isOpenService = false
     }
 
-    override fun onCreate() {
-        super.onCreate()
-        isOpenService = true // 确保通知渠道在启动前台服务之前已初始化
-        NotificationHelper.initChannel(this)
-    }
 
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         runCatching {
             try {
                 logError("onStartCommand-->") // Android 要求：通过 startForegroundService 启动后，必须在 5s 内调用 startForeground
+                NotificationHelper.initChannel(this)
+                isOpenService = true
                 val notification = NotificationHelper.fetchFixNotif(this)
                 startForeground(NotificationHelper.NOTI_ID_FIXED, notification)
                 logError("onStartCommand-->22222")

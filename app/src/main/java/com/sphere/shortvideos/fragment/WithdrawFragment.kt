@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.sphere.shortvideos.R
+import com.sphere.shortvideos.activity.MainActivity
 import com.sphere.shortvideos.adapter.WithdrawAmountAdapter
 import com.sphere.shortvideos.adapter.WithdrawMethodAdapter
 import com.sphere.shortvideos.adapter.WithdrawalCutInAdapter
@@ -21,6 +22,7 @@ import com.sphere.shortvideos.databinding.ItemWithdrawalTaskBinding
 import com.sphere.shortvideos.databinding.LayoutWithdrawalActionBinding
 import com.sphere.shortvideos.databinding.WithdrawalLayoutTaskBinding
 import com.sphere.shortvideos.dialogs.withdraw.FlipCardDialogFragment
+import com.sphere.shortvideos.dialogs.withdraw.InsufficientRevDialogFragment
 import com.sphere.shortvideos.dialogs.withdraw.MyAccountDialogFragment
 import com.sphere.shortvideos.dialogs.withdraw.WithdrawApplyTransitionDialogFragment
 import com.sphere.shortvideos.dialogs.withdraw.WithdrawalTaskItem
@@ -95,9 +97,16 @@ class WithdrawFragment : GenericFragment<FragmentWallteBinding>() {
         AnimViewHelper.applyPressBounceEffect(binding.tvWithdraw)
         setupImeInsetForScroll()
         registerViewModel()
-        HelperRewardShow.curGetMoneyStr.observe(this) {
-            binding.tvMoney.text = it.first
+        HelperRewardShow.curGetMoneyAnimLiveData.observe(viewLifecycleOwner) { moneyText ->
+            binding.tvMoney.text = moneyText
         }
+        HelperRewardShow.observeFlyMoney(
+            owner = viewLifecycleOwner,
+            startViewProvider = { null },
+            targetViewProvider = { binding.iv1 },
+            capsuleViewProvider = { binding.ivBgTop },
+            balanceTextViewProvider = { binding.tvMoney },
+        )
     }
 
     private fun setupImeInsetForScroll() {
@@ -176,6 +185,7 @@ class WithdrawFragment : GenericFragment<FragmentWallteBinding>() {
                     binding.cutRv.visibility = View.GONE
                     binding.groupNormal.visibility = View.VISIBLE
                     binding.groupWithdrawal.visibility = View.GONE
+                    binding.tvWithdraw.visibility = View.VISIBLE
                     binding.tvWithdraw.isEnabled = true
                     binding.tvWithdraw.setBackgroundResource(R.drawable.shape_bg_ye)
                     binding.viewParent.removeAllViews()
@@ -185,7 +195,15 @@ class WithdrawFragment : GenericFragment<FragmentWallteBinding>() {
                         val m = amountAdapter.fetchWithdrawMoney()
                         localEvent("withdraw_withdraw")
                         if (cur3 < m) {
-                            Toast.makeText(context, getString(R.string.cant_with_tips), Toast.LENGTH_SHORT).show()
+                            DialogFragmentDisplayHelper.show(
+                                parentFragmentManager,
+                                InsufficientRevDialogFragment().apply {
+                                    onClaim = {
+                                        (activity as? MainActivity)?.jumpToVideoTab()
+                                    }
+                                },
+                                "insufficient_rev",
+                            )
                         } else {
                             Toast.makeText(context, getString(R.string.withdraw_wait_tips), Toast.LENGTH_SHORT).show()
                         }
@@ -232,7 +250,6 @@ class WithdrawFragment : GenericFragment<FragmentWallteBinding>() {
         }
         binding.tvWithdraw.setOnClickListener {
             withdrawalActionController?.let { c ->
-                if (!binding.tvWithdraw.isEnabled) return@setOnClickListener
                 runCatching {
                     localEvent("withdrawal_c")
                     WithdrawalActionHelper.withdrawalMethodId = methodAdapter.getSelectedMethod()?.id ?: ""

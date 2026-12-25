@@ -44,7 +44,7 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
         viewModel.umpCompletedLiveData.observe(this) {
             AdUtils.preloadLaunch()
             checkPer({
-                viewModel.waitAdLoading(this, isFirstGoLoadingPage)
+                viewModel.waitAdLoading(this, false)
                 lifecycleScope.launch {
                     delay(1500)
                     if (isInApp) {
@@ -62,20 +62,9 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
         } else {
             viewModel.umpCompletedLiveData.postValue(true)
         }
-        logError("isFirstGoLoadingPage--->$isFirstGoLoadingPage")
-        if (isFirstGoLoadingPage) {
-            binding.progressHorizontal.visibility = View.INVISIBLE
-            binding.tvDes2.visibility = View.INVISIBLE
-            binding.firstLayout.visibility = View.VISIBLE
-            binding.tvPp.visibility = View.VISIBLE
-            binding.tvStart.setOnClickListener {
-                localEvent("launch_start")
-                openMain()
-            }
-            binding.tvPp.setOnClickListener {
-                CustomTabsIntent.Builder().build().launchUrl(this, GlobalConstants.PRIVACY_POLICY.toUri())
-            }
-        }
+        binding.progressHorizontal.visibility = View.VISIBLE
+        binding.tvDes2.visibility = View.VISIBLE
+        binding.firstLayout.visibility = View.GONE
         localEvent("launch_page")
         MMKVRepository.checkCueDay()
     }

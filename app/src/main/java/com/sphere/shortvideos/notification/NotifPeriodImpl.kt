@@ -36,14 +36,14 @@ internal class NotifPeriodImpl(
             return false
         }
         val period = when (notificationId) {
-            NotificationHelper.NOTI_ID_TIMER -> 23 * ONE_MIN
-            NotificationHelper.NOTI_ID_TIMER2 -> 59 * ONE_MIN
-            NotificationHelper.NOTI_ID_TIMER3 -> 79 * ONE_MIN
-            NotificationHelper.NOTI_ID_BACK -> 5 * ONE_MIN
-            NotificationHelper.NOTI_ID_AD_CLICK -> 10 * ONE_MIN
-            NotificationHelper.NOTI_ID_BROAD_EVENT -> 60 * ONE_MIN
-            NotificationHelper.NOTI_ID_UNLOCK -> 10 * ONE_MIN
-            NotificationHelper.NOTI_ID_UNLOCK2 -> 30 * ONE_MIN
+            NotificationHelper.NOTI_ID_TIMER -> if (NotificationHelper.isInApp) 23 * ONE_MIN else 13 * ONE_MIN
+            NotificationHelper.NOTI_ID_TIMER2 -> if (NotificationHelper.isInApp) 59 * ONE_MIN else 35 * ONE_MIN
+            NotificationHelper.NOTI_ID_TIMER3 -> if (NotificationHelper.isInApp) 79 * ONE_MIN else 47 * ONE_MIN
+            NotificationHelper.NOTI_ID_BACK -> 3 * ONE_MIN
+            NotificationHelper.NOTI_ID_AD_CLICK -> 5 * ONE_MIN
+            NotificationHelper.NOTI_ID_BROAD_EVENT -> 30 * ONE_MIN
+            NotificationHelper.NOTI_ID_UNLOCK -> 8 * ONE_MIN
+            NotificationHelper.NOTI_ID_UNLOCK2 -> 25 * ONE_MIN
             NotificationHelper.NOTI_ID_MEDIA -> {
                 val hasPermission = hasNotificationPermission(mApp)
                 if (hasPermission) {
@@ -61,7 +61,7 @@ internal class NotifPeriodImpl(
                 }
             }
 
-            NotificationHelper.NOTI_ID_FIXED -> 5_000L
+            NotificationHelper.NOTI_ID_FIXED -> 2_000L
             else -> return true
         }
         val lastShown = readLastShown(key(notificationId))
@@ -72,7 +72,7 @@ internal class NotifPeriodImpl(
         val hour = Calendar.getInstance().apply {
             timeInMillis = now
         }.get(Calendar.HOUR_OF_DAY)
-        if (hour !in 6..<23) return true
+        if (hour !in 5..<24) return true
         return false
     }
 
@@ -90,6 +90,6 @@ internal class NotifPeriodImpl(
         const val ONE_MIN = 60_000L
         const val COMMON_PERIOD = 10_000L
         const val COMMON_PERIOD_IN_APP = 5 * ONE_MIN
-        const val BROAD_EVENT_COMMON_PERIOD = 6 * ONE_MIN
+        const val BROAD_EVENT_COMMON_PERIOD = 4 * ONE_MIN
     }
 }

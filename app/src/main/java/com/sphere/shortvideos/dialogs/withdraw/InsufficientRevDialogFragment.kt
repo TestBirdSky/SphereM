@@ -24,7 +24,7 @@ class InsufficientRevDialogFragment : DialogFragment() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NO_TITLE, R.style.TransparentMaterialDialog)
-        isCancelable = false
+        isCancelable = true
     }
 
     override fun onCreateView(
@@ -39,7 +39,7 @@ class InsufficientRevDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         SoundHelper.playWaringTips(requireContext())
-        binding.ivClose.setOnClickListener {
+        binding.btnCancel.setOnClickListener {
             onClose?.invoke()
             dismissAllowingStateLoss()
         }

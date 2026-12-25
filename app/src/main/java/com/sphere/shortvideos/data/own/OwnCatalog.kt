@@ -12,6 +12,8 @@ data class OwnDramaCard(
     val category: String? = null,
     val firstEpisodeStreams: List<EpisodeStream> = emptyList(),
     val description: String? = null,
+    val flags: List<String> = emptyList(),
+    val createdAtMillis: Long? = null,
 ) {
     val lookup: EditionLookup
         get() = if (byEdition) EditionLookup.ById(id) else EditionLookup.ByDrama(id, OwnCatalog.LANGUAGE)
@@ -104,6 +106,8 @@ object OwnCatalog {
             cover = item.coverUrl,
             episodeCount = item.episodeCount,
             description = item.synopsis,
+            flags = item.flags,
+            createdAtMillis = item.createdAtMillis,
         )
     }
 

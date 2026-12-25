@@ -11,6 +11,7 @@ import com.sphere.shortvideos.helper.ad.AdUtils
 import com.sphere.shortvideos.helper.ad.DramaIntAdHelper
 import com.sphere.shortvideos.helper.ad.SearchAdHelper
 import com.sphere.shortvideos.helper.reward.RewardHelper
+import com.sphere.shortvideos.helper.reward.NewUserSurpriseRewardHelper
 import com.sphere.shortvideos.helper.risk.RiskHelper
 import com.sphere.shortvideos.helper.withdraw.WithdrawalActionHelper
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository
@@ -63,6 +64,7 @@ class RemoteConfHelper {
         fetchUnlockIndex()
         fetchRisk()
         RewardHelper.updateConfigure()
+        NewUserSurpriseRewardHelper.updateConfigure()
         DramaIntAdHelper.updateConfigure()
         SearchAdHelper.updateConfigure()
         WithdrawalActionHelper.updateConfigure()

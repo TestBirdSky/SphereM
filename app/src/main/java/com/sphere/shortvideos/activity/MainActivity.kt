@@ -20,7 +20,9 @@ import com.sphere.shortvideos.R
 import com.sphere.shortvideos.baseui.GenericBindActivity
 import com.sphere.shortvideos.data.DramaContentSource
 import com.sphere.shortvideos.databinding.ActivityMainBinding
+import com.sphere.shortvideos.database
 import com.sphere.shortvideos.dialogs.BackTipsDialogFragment
+import com.sphere.shortvideos.dialogs.ContinueWatchDialogFragment
 import com.sphere.shortvideos.dialogs.OpenNotificationDialogFragment
 import com.sphere.shortvideos.fragment.HomeFragment
 import com.sphere.shortvideos.fragment.OwnForYouFragment
@@ -48,13 +50,14 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     private val startForResult = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (PermissionHelper.areNotificationsEnabled(this)) {
             NotificationPermissionEventReporter.postPermissionGranted()
-            NotificationHelper.showOrUpdateNotifFix(this,true)
+            NotificationHelper.showOrUpdateNotifFix(this, true)
             onNotificationGranted()
         }
     }
     private val mPostPermission = PostPermission(this)
     private val h = SpineHelper()
     private val viewModel by viewModels<MainViewModel>()
+    private var continueWatchAutoHideJob: kotlinx.coroutines.Job? = null
 
     override val binding by lazy {
         topMar = 0
@@ -68,7 +71,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         viewModel.collectHistoryRoom()
         lifecycleScope.launch {
             delay(1000)
-            NotificationHelper.showOrUpdateNotifFix(this@MainActivity,true)
+            NotificationHelper.showOrUpdateNotifFix(this@MainActivity, true)
         }
         if (MMKVRepository.isNewUser) {
             binding.ivFirstGuide.setOnClickListener { }
@@ -84,11 +87,11 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         binding.bottomNav.itemIconTintList = null
         binding.bottomNav.itemTextColor = null
         val source = DramaContentSource.selected
-        val fragments = listOf(
-            HomeFragment.newInstance(source),
+        val fragments = listOf(HomeFragment.newInstance(source),
             if (source == DramaContentSource.OWN) OwnForYouFragment() else VideoStreamFragment(),
-            WithdrawFragment(), TaskFragment(), ProfileFragment()
-        )
+            WithdrawFragment(),
+            TaskFragment(),
+            ProfileFragment())
         binding.viewPager.isUserInputEnabled = false
         binding.viewPager.offscreenPageLimit = fragments.size
         binding.viewPager.adapter = object : FragmentStateAdapter(supportFragmentManager, lifecycle) {
@@ -138,6 +141,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
         binding.bottomNav.selectedItemId = R.id.tab_video
         h.addViewWallet(binding.centerWallet, this)
         if (MMKVRepository.isNewUser.not()) {
+            maybeShowContinueWatchDialog()
             showNotificationOpen()
         }
         registerViewModel()
@@ -171,6 +175,43 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     fun setGuideMaskVisible(visible: Boolean) {
         binding.ivFirstGuide.isClickable = visible
         binding.ivFirstGuide.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun maybeShowContinueWatchDialog() {
+        if (!ContinueWatchDialogFragment.shouldShowInSession()) return
+        lifecycleScope.launch {
+            delay(900L)
+            if (isFinishing || isDestroyed) return@launch
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+            if (MMKVRepository.isNewUser) return@launch
+            if (DialogFragmentDisplayHelper.hasDialogFragmentShowing(this@MainActivity)) return@launch
+            if (!ContinueWatchDialogFragment.shouldShowInSession()) return@launch
+            val isPangle = DramaContentSource.selected == DramaContentSource.PANGLE
+            val last = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                database.historyDao().getLastHistoryBySource(isPangle)
+            } ?: return@launch
+            if (!ContinueWatchDialogFragment.isEligibleHistory(last)) return@launch
+            if (isFinishing || isDestroyed) return@launch
+            if (DialogFragmentDisplayHelper.hasDialogFragmentShowing(this@MainActivity)) return@launch
+            ContinueWatchDialogFragment.markShownInSession()
+            val barBinding = binding.layoutContinueWatch
+            val bound = ContinueWatchDialogFragment.bindBottomBar(this@MainActivity, barBinding, last) {
+                hideContinueWatchBanner()
+            }
+            if (!bound) return@launch
+            ContinueWatchDialogFragment.showBarWithSlideUp(barBinding.root)
+            continueWatchAutoHideJob?.cancel()
+            continueWatchAutoHideJob = lifecycleScope.launch {
+                delay(ContinueWatchDialogFragment.AUTO_HIDE_DELAY_MS)
+                hideContinueWatchBanner()
+            }
+        }
+    }
+
+    private fun hideContinueWatchBanner() {
+        continueWatchAutoHideJob?.cancel()
+        continueWatchAutoHideJob = null
+        ContinueWatchDialogFragment.hideBarWithSlideDown(binding.layoutContinueWatch.root)
     }
 
     fun showNotificationOpen(isHome: Boolean = true, delTime: Long = 3000) {
@@ -221,9 +262,9 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     override fun onBackActioned() {
         if (MMKVRepository.isShowBackTips) {
             MMKVRepository.isShowBackTips = false
-            BackTipsDialogFragment({ super.onBackActioned() }).show(supportFragmentManager, "onBack")
+            BackTipsDialogFragment({ moveTaskToBack(true) }).show(supportFragmentManager, "onBack")
         } else {
-            super.onBackActioned()
+            moveTaskToBack(true)
         }
     }
 
@@ -272,8 +313,7 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     }
 
     override fun onResume() {
-        super.onResume()
-        // The settings checker can be finished while the app is in the background.
+        super.onResume() // The settings checker can be finished while the app is in the background.
         if (PermissionHelper.areNotificationsEnabled(this)) {
             NotificationPermissionEventReporter.postPermissionGranted()
         }
@@ -310,6 +350,8 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
     }
 
     override fun onDestroy() {
+        continueWatchAutoHideJob?.cancel()
+        continueWatchAutoHideJob = null
         super.onDestroy()
         supportFragmentManager.unregisterFragmentLifecycleCallbacks(dialogLifecycleCallbacks)
     }

@@ -40,16 +40,6 @@
 
 
         <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/iv_close"
-            android:layout_width="37dp"
-            android:layout_height="37dp"
-            android:layout_marginTop="28dp"
-            android:src="@drawable/ic_dialog_close"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/iv_dialog_bg" />
-
-        <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/iv_anim"
             android:layout_width="125dp"
             android:layout_height="87dp"
@@ -76,44 +66,45 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/iv_anim" />
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/btn_claim"
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/layout_actions"
             android:layout_width="match_parent"
             android:layout_height="47dp"
-            android:layout_marginHorizontal="28dp"
-            android:background="@drawable/shape_primary_r20"
+            android:layout_marginHorizontal="20dp"
             android:gravity="center"
+            android:orientation="horizontal"
             app:layout_constraintBottom_toBottomOf="@id/iv_dialog_bg"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/tv_des">
 
             <com.sphere.shortvideos.view.AutoShrinkSingleLineTextView
-                android:id="@+id/tv_money"
-                android:layout_width="wrap_content"
+                android:id="@+id/btn_cancel"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_marginEnd="10dp"
+                android:layout_weight="1"
+                android:background="@drawable/shape_dark_r20"
                 android:gravity="center"
-                android:paddingHorizontal="16dp"
-                android:text="@string/keep_ear_mo"
+                android:paddingHorizontal="8dp"
+                android:text="@string/cancel"
+                android:textColor="#DDDDDD"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <com.sphere.shortvideos.view.AutoShrinkSingleLineTextView
+                android:id="@+id/btn_claim"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.5"
+                android:background="@drawable/shape_primary_r20"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="@string/earn_more"
                 android:textColor="@color/white"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toStartOf="@id/iv11"
-                app:layout_constraintHorizontal_chainStyle="packed"
-                app:layout_constraintStart_toStartOf="parent"
-                tools:text="AAA11111111sss" />
-
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/iv11"
-                android:layout_width="33dp"
-                android:layout_height="28dp"
-                android:src="@drawable/ic_coin_low"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/tv_money"
-                app:layout_constraintTop_toTopOf="parent" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </androidx.appcompat.widget.LinearLayoutCompat>
 
 
     </androidx.constraintlayout.widget.ConstraintLayout>

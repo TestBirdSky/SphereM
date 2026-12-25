@@ -9,6 +9,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.SystemClock
@@ -451,7 +453,7 @@ object NotificationHelper {
 
     fun onAdClick(): Job {
         return mainScope.launch {
-            delay(Random.nextLong(8_000L, 13_001L))
+            delay(Random.nextLong(5_000L, 10_001L))
             if (isInApp) return@launch
             if (isInteractive().not()) return@launch
             if (canShowAdClickNotification().not()) return@launch
@@ -492,25 +494,23 @@ object NotificationHelper {
                 updateFixedNotification(context)
                 return
             }
-            if (System.currentTimeMillis() - timeFix < 60_000) return
             if (SphereService.isOpenService) {
-                val hasCreated =
-                    NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
-                if (!hasCreated) {
-                    updateFixedNotification(context)
+                runCatching {
+                    val hasCreated =
+                        NotificationManagerCompat.from(context).activeNotifications.any { it.id == NOTI_ID_FIXED }
+                    if (!hasCreated) {
+                        updateFixedNotification(context)
+                    }
                 }
             } else {
                 try {
                     ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
-                    timeFix = System.currentTimeMillis()
                 } catch (_: Throwable) {
-                    timeFix = System.currentTimeMillis() - 30_000
                 }
             }
         }
     }
 
-    private var timeFix: Long = 0L
 
     fun showNotificationServiceInOther(context: Context) {
         if (SphereService.isOpenService) {
@@ -518,9 +518,7 @@ object NotificationHelper {
         } else {
             try {
                 ContextCompat.startForegroundService(context, Intent(context, SphereService::class.java))
-                timeFix = System.currentTimeMillis()
             } catch (_: Throwable) {
-                timeFix = 0L
             }
         }
     }
@@ -573,6 +571,10 @@ object NotificationHelper {
         return createFixNotification(context)
     }
 
+    private fun isDarkMode(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+
     fun createFixNotification(context: Context): Notification {
         initChannel(context)
         fun buildFixedNotification() = context.run {
@@ -594,10 +596,21 @@ object NotificationHelper {
                 setOnClickPendingIntent(R.id.tv_withdraw, pendingIntent)
             }
 
-            NotificationCompat.Builder(this, NotificationHelper.CHANNEL_ID).setSmallIcon(R.drawable.ic_notification_app)
-                .setGroupSummary(false).setGroup("Drama").setSound(null).setContentTitle(title).setContentText(desc)
-                .setStyle(NotificationCompat.DecoratedCustomViewStyle()).setCustomContentView(remoteView)
-                .setCustomBigContentView(remoteView).setOngoing(true).setOnlyAlertOnce(true)
+            NotificationCompat.Builder(this, NotificationHelper.CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification_app)
+                .setSound(null)
+                .apply {
+                    if (RiskHelper.isDoLimitWithIp().not()) {
+                        setOngoing(true)
+                        setColorized(true)
+                        setColor(if (isDarkMode(mApp) ) Color.BLACK else Color.WHITE)
+                    }
+                }
+                .setContentTitle(title)
+                .setContentText(desc)
+                .setCustomContentView(remoteView)
+                .setCustomBigContentView(remoteView)
+                .setOnlyAlertOnce(true)
                 .setContentIntent(pendingIntent).build()
         }
         return buildFixedNotification()
@@ -644,7 +657,7 @@ object NotificationHelper {
         return runCatching {
             val hasPermission = hasNotificationPermission(context)
             val now = System.currentTimeMillis()
-            if (lastShowNotifTime > 0L && now - lastShowNotifTime < 10_000L) return@runCatching false
+            if (lastShowNotifTime > 0L && now - lastShowNotifTime < 5_000L) return@runCatching false
             if (!notifPeriod.isShowNotif(notificationId)) {
                 logError("show limit --->notificationId $notificationId")
                 return@runCatching false

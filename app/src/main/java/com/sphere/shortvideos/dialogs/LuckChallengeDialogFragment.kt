@@ -3,6 +3,7 @@ package com.sphere.shortvideos.dialogs
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
+import android.graphics.Paint
 import android.os.Bundle
 import android.view.Gravity
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -16,6 +17,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.animation.doOnEnd
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.DialogFragment
 import com.sphere.shortvideos.R
 import com.sphere.shortvideos.databinding.DialogLuckChallengeBinding
@@ -61,7 +63,7 @@ class LuckChallengeDialogFragment : DialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setStyle(STYLE_NO_TITLE, R.style.TransparentMaterialDialog)
+        setStyle(STYLE_NO_TITLE, R.style.FullScreenTransparentDialog)
         isCancelable = false
     }
 
@@ -87,6 +89,11 @@ class LuckChallengeDialogFragment : DialogFragment() {
         binding.progressView.progress =
             WithdrawAmountHelper.fetchGetMoneyProgress() // 初始显示基础奖励，倍率加载完后改为公式：R$1,5 ✖️6 = R$xx
         binding.tvRewardValue.text = reward.second
+        binding.btnNormal.text = getString(
+            R.string.only_basic_reward,
+            WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(baseRewardAmount),
+        )
+        binding.btnNormal.paintFlags = binding.btnNormal.paintFlags or Paint.UNDERLINE_TEXT_FLAG
         // 转盘倍率结束后才显示按钮
         binding.btnClaim.visibility = View.GONE
         binding.btnClaim.alpha = 0f
@@ -161,10 +168,10 @@ class LuckChallengeDialogFragment : DialogFragment() {
                 highlightIndex(finalIndex)
                 rate = rates[finalIndex]
                 val totalAmount = rate * baseRewardAmount
-                val str = "${WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(baseRewardAmount)} X$rate = ${
-                    WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(totalAmount)
-                }"
+                val formattedTotal = WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(totalAmount)
+                val str = "${WithdrawAmountHelper.moneyFormatAddUnitWithNoSpace(baseRewardAmount)} X$rate = $formattedTotal"
                 binding.tvRewardValue.text = str
+                binding.tvMoney.text = getString(R.string.challenge_for_reward, formattedTotal)
                 // 箭头平滑滑到最终位置，避免突然定住
                 smoothMoveArrowToIndex(finalIndex) {
                     val binding = _binding ?: return@smoothMoveArrowToIndex
@@ -278,8 +285,10 @@ class LuckChallengeDialogFragment : DialogFragment() {
     override fun onStart() {
         super.onStart()
         dialog?.window?.let { window ->
-            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
             window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
         dialog?.setCanceledOnTouchOutside(false)
     }
@@ -287,6 +296,7 @@ class LuckChallengeDialogFragment : DialogFragment() {
     override fun onDestroyView() {
         rollAnimator?.cancel()
         rollAnimator = null
+        _binding?.fallingMoneyView?.stopAnimation()
         // 清除所有 Handler 回调，防止在 View 销毁后执行
         _binding?.ivAnimParent?.removeCallbacks(null)
         rateViews.clear()

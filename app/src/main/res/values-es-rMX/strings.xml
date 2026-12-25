@@ -212,4 +212,13 @@
     <string name="withdraw_ready_message">¡Tu esfuerzo valió la pena! Has acumulado %s y ya puedes retirar.</string>
     <string name="withdraw_ready_later">Más tarde</string>
     <string name="withdraw_ready_claim">Reclamar recompensa</string>
+    <string name="cancel">Cancelar</string>
+    <string name="earn_more">Ganar más</string>
+    <string name="continue_watching">Seguir viendo</string>
+    <string name="continue_watch_action">Seguir</string>
+    <string name="continue_watching_subtitle">Retoma justo donde lo dejaste</string>
+    <string name="only_basic_reward">Solo %1$s</string>
+    <string name="challenge_for_reward">Desafía por %1$s</string>
+    <string name="intro_more">Más</string>
+    <string name="intro_less">Menos</string>
 </resources>

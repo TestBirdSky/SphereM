@@ -39,6 +39,7 @@ import com.sphere.shortvideos.helper.localEvent
 import com.sphere.shortvideos.helper.mmkv.MMKVRepository
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.nextView
+import com.sphere.shortvideos.playback.DramaPlayMetricsTracker
 import com.sphere.shortvideos.showToast
 import com.sphere.shortvideos.toJson
 import com.sphere.shortvideos.view.AnimViewHelper
@@ -118,14 +119,6 @@ class PangleVideoContainerFragment : GenericFragment<FragmentPangleVideoContaine
                 }
                 binding.textName.text = item.title ?: ""
                 binding.textPlayEp.text = "Ep.1 | Eps.${item.total}"
-                binding.btnEp.setOnClickListener {
-                    requireContext().nextView<PangleDramaPlayActivity> {
-                        putExtra(GlobalConstants.EXTRA_KEY_SHORT_PLAY, item)
-                        putExtra(GlobalConstants.EXTRA_KEY_START_INDEX, 1)
-                        putExtra(GlobalConstants.EXTRA_KEY_START_PROGRESS, binding.seekbar.progress)
-                        putExtra(GlobalConstants.EXTRA_KEY_COMMON_BOOLEAN, true)
-                    }
-                }
                 binding.layoutPlayList.setOnClickListener {
                     localEvent("foru_enter")
                     requireContext().nextView<PangleDramaPlayActivity> {
@@ -199,6 +192,17 @@ class PangleVideoContainerFragment : GenericFragment<FragmentPangleVideoContaine
                 override fun onOverScroll(index: Int) = Unit
                 override fun onProgressChange(shortPlay: ShortPlay?, index: Int, currentPlayTime: Int, duration: Int) {
                     onProgressChanged.invoke(currentPlayTime, duration)
+                    val targetPlay = shortPlay ?: this@PangleVideoContainerFragment.shortPlay
+                    if (targetPlay != null) {
+                        DramaPlayMetricsTracker.reportProgress(
+                            source = "pangle",
+                            dramaId = targetPlay.id.toString(),
+                            dramaName = targetPlay.title.orEmpty(),
+                            episode = index.coerceAtLeast(1),
+                            progress = currentPlayTime.toLong(),
+                            duration = duration.toLong(),
+                        )
+                    }
                 }
 
                 override fun onPlayFailed(e: PSSDK.ErrorInfo?): Boolean {
@@ -335,21 +339,19 @@ class PangleVideoContainerFragment : GenericFragment<FragmentPangleVideoContaine
                 resumePlay()
             }
         }
-        HelperRewardShow.curGetMoneyAnimLiveData.observe(this, {
+        HelperRewardShow.curGetMoneyAnimLiveData.observe(viewLifecycleOwner) {
             binding.layoutMoney.tvCurMoney.text = it
-        })
-        HelperRewardShow.curMoneyNeedAnimLiveData.observe(this, {
+        }
+        HelperRewardShow.curMoneyNeedAnimLiveData.observe(viewLifecycleOwner) {
             binding.layoutMoney.refreshViewTagMoney(it)
-        })
-        HelperRewardShow.animAddMoneyDurationInMill.observe(this, {
-            if (it > 0) {
-                AnimViewHelper.playCoinFlyWithHitAnim(binding.ivIconAnim,
-                    binding.layoutMoney.ivPack,
-                    durationMs = it,
-                    scaleTo = 1.4f)
-                HelperRewardShow.animAddMoneyDurationInMill.value = 0
-            }
-        })
+        }
+        HelperRewardShow.observeFlyMoney(
+            owner = viewLifecycleOwner,
+            startViewProvider = { binding.layoutPriceProgress },
+            targetViewProvider = { binding.layoutMoney.ivPack },
+            capsuleViewProvider = { binding.layoutMoney.layout },
+            balanceTextViewProvider = { binding.layoutMoney.tvCurMoney },
+        )
 
         showBubbleTips.observe(this, { pair ->
             logError("showBubbleTips-->$pair")

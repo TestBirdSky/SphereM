@@ -22,11 +22,14 @@
 
     <ImageView
         android:id="@+id/play_icon"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
         android:layout_gravity="center"
+        android:background="@drawable/bg_own_play_icon"
         android:contentDescription="@string/own_play"
-        android:padding="8dp"
-        android:src="@drawable/ic_banner_play"
+        android:elevation="4dp"
+        android:padding="14dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_own_play_center"
         android:visibility="gone" />
 </FrameLayout>

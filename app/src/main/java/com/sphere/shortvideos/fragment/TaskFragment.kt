@@ -7,6 +7,8 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.withResumed
+import com.sphere.shortvideos.R
 import com.sphere.shortvideos.activity.MainActivity
 import com.sphere.shortvideos.baseui.GenericFragment
 import com.sphere.shortvideos.databinding.FragmentTaskBinding
@@ -46,6 +48,13 @@ class TaskFragment : GenericFragment<FragmentTaskBinding>() {
         HelperRewardShow.curGetMoneyAnimLiveData.observe(viewLifecycleOwner) { moneyText ->
             binding.tvMoney.text = moneyText
         }
+        HelperRewardShow.observeFlyMoney(
+            owner = viewLifecycleOwner,
+            startViewProvider = { null },
+            targetViewProvider = { binding.iv1 },
+            capsuleViewProvider = { binding.tvMoney },
+            balanceTextViewProvider = { binding.tvMoney },
+        )
         binding.layoutPop1.setOnClickListener { //            (activity as? MainActivity)?.let {
             //                WithdrawApplyTransitionDialogFragment().show(it.supportFragmentManager, "")
             //            }
@@ -67,16 +76,41 @@ class TaskFragment : GenericFragment<FragmentTaskBinding>() {
                 val actionAfter = {
                     lastClickTime = 0L
                     AdUtils.preloadUnlock()
-                    AnimViewHelper.flyToTarget(view, binding.iv1, end = {
-                        lifecycleScope.launch {
-                            delay(Random.nextLong(6000, 16000))
-                            AnimViewHelper.playShowScaleAlphaAnim(view)
-                        }
-                    })
                     if (isDebugMode) { // todo remove
                         curPopMoney = WithdrawAmountHelper.fetchWithdrawMinMoneyDouble() / 2
                     }
-                    viewModel.addMoneyNotExChange(curPopMoney)
+                    val reward = curPopMoney
+                    val pendingEvent = HelperRewardShow.prepareMoneyRoll(reward, isLarge = false)
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        viewLifecycleOwner.lifecycle.withResumed {
+                            view.postDelayed({
+                                if (!isAdded) {
+                                    pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                                    return@postDelayed
+                                }
+                                view.visibility = View.INVISIBLE
+                                AnimViewHelper.playMoneyRibbonAnim(
+                                    startView = view,
+                                    targetView = binding.iv1,
+                                    capsuleView = binding.tvMoney,
+                                    balanceTextView = binding.tvMoney,
+                                    isLarge = false,
+                                    deltaText = pendingEvent?.formattedDelta,
+                                    onFirstHit = {
+                                        pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                                    },
+                                    end = {
+                                        if (isAdded) {
+                                            viewLifecycleOwner.lifecycleScope.launch {
+                                                delay(Random.nextLong(6000, 16000))
+                                                if (isAdded) AnimViewHelper.playShowScaleAlphaAnim(view)
+                                            }
+                                        }
+                                    },
+                                )
+                            }, 60L)
+                        }
+                    }
                 }
                 AdUtils.showRateAd(it, adPosId = "dlmsf_task_int", isRate = {
                     localEvent("ad_chance", hashMapOf("ad_pos_id" to "dlmsf_task_int"))
@@ -110,11 +144,30 @@ class TaskFragment : GenericFragment<FragmentTaskBinding>() {
     private fun setupWatchCoins() {
         (activity as? MainActivity)?.let {
             binding.layoutTask.setTaskInfo(it, receiverMoneyEvent = { reward, sourceView ->
-                AnimViewHelper.playCoinFlyCopyAnim(sourceView, binding.iv1, end = {
-                    if (reward > 0) {
-                        HelperRewardShow.addMoneyNotExChange(reward)
+                if (reward <= 0) return@setTaskInfo
+                val isLarge = sourceView.id == R.id.iv_anim_money
+                val pendingEvent = HelperRewardShow.prepareMoneyRoll(reward, isLarge = isLarge)
+                viewLifecycleOwner.lifecycleScope.launch {
+                    viewLifecycleOwner.lifecycle.withResumed {
+                        binding.iv1.postDelayed({
+                            if (!isAdded) {
+                                pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                                return@postDelayed
+                            }
+                            AnimViewHelper.playMoneyRibbonAnim(
+                                startView = sourceView,
+                                targetView = binding.iv1,
+                                capsuleView = binding.tvMoney,
+                                balanceTextView = binding.tvMoney,
+                                isLarge = isLarge,
+                                deltaText = pendingEvent?.formattedDelta,
+                                onFirstHit = {
+                                    pendingEvent?.let { HelperRewardShow.commitFlyMoneyRoll(it) }
+                                },
+                            )
+                        }, 60L)
                     }
-                })
+                }
             })
         }
     }
