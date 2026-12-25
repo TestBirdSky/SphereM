@@ -39,6 +39,7 @@ import com.sphere.shortvideos.helper.permission.PermissionHelper
 import com.sphere.shortvideos.helper.permission.PostPermission
 import com.sphere.shortvideos.logError
 import com.sphere.shortvideos.notification.NotificationHelper
+import com.sphere.shortvideos.view.AnimViewHelper
 import com.sphere.shortvideos.view.SpineHelper
 import com.sphere.shortvideos.vm.MainViewModel
 import kotlinx.coroutines.delay
@@ -139,6 +140,10 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
             true
         }
         binding.bottomNav.selectedItemId = R.id.tab_video
+        AnimViewHelper.applyPressBounceEffect(binding.centerWalletContainer)
+        binding.centerWalletContainer.setOnClickListener {
+            binding.bottomNav.selectedItemId = R.id.tab_wallet
+        }
         h.addViewWallet(binding.centerWallet, this)
         if (MMKVRepository.isNewUser.not()) {
             maybeShowContinueWatchDialog()

@@ -81,6 +81,56 @@
         tools:text="Ep.6"
         tools:visibility="visible" />
 
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/layout_immersive_speed"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/bg_immersive_top_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="10dp"
+        android:visibility="visible"
+        app:layout_constraintEnd_toStartOf="@+id/btn_own_more"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="14dp">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:layout_width="15dp"
+            android:layout_height="15dp"
+            android:importantForAccessibility="no"
+            app:srcCompat="@drawable/ic_speed_dial" />
+
+        <androidx.appcompat.widget.AppCompatTextView
+            android:id="@+id/tv_immersive_speed"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:fontFamily="@font/noto_sans_semibold"
+            android:includeFontPadding="false"
+            android:text="1x"
+            android:textColor="@color/white"
+            android:textSize="13sp"
+            tools:ignore="HardcodedText" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/btn_own_more"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:layout_marginTop="7dp"
+        android:layout_marginEnd="14dp"
+        android:background="@drawable/bg_own_back_btn"
+        android:contentDescription="@string/settings"
+        android:padding="7dp"
+        android:scaleType="centerInside"
+        android:visibility="visible"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:srcCompat="@drawable/ic_more_vertical_white" />
+
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/layout_top"
         android:layout_width="wrap_content"
@@ -175,10 +225,11 @@
         android:id="@+id/layout_price_progress"
         android:layout_width="48dp"
         android:layout_height="48dp"
+        android:layout_marginEnd="14dp"
         android:layout_marginBottom="10dp"
         app:layout_constraintBottom_toTopOf="@id/layout_options"
-        app:layout_constraintEnd_toEndOf="@id/layout_options"
-        app:layout_constraintStart_toStartOf="@id/layout_options">
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_goneMarginBottom="16dp">
 
         <FrameLayout
             android:id="@+id/layout_anim"
@@ -218,7 +269,7 @@
         android:layout_marginBottom="16dp"
         android:gravity="center"
         android:orientation="vertical"
-        app:layout_constraintBottom_toTopOf="@+id/btn_resolution"
+        app:layout_constraintBottom_toTopOf="@+id/layout_play_list"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintVertical_bias="0.72">
@@ -260,7 +311,7 @@
         android:orientation="vertical"
         android:visibility="gone"
         app:layout_constraintBottom_toTopOf="@+id/layout_play_list"
-        app:layout_constraintEnd_toStartOf="@+id/btn_speed"
+        app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         tools:visibility="visible">
 
@@ -343,6 +394,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
+        android:layout_marginBottom="10dp"
         android:ellipsize="marquee"
         android:fontFamily="@font/noto_sans"
         android:maxLines="1"
@@ -352,44 +404,10 @@
         android:shadowRadius="3"
         android:textColor="@color/white"
         android:textSize="14sp"
-        app:layout_constraintBottom_toBottomOf="@+id/btn_speed"
-        app:layout_constraintEnd_toStartOf="@+id/btn_speed"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@+id/btn_speed"
-        tools:text="@string/app_name" />
-
-    <androidx.appcompat.widget.AppCompatTextView
-        android:id="@+id/btn_resolution"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/shape_white15_r20"
-        android:gravity="center"
-        android:minWidth="62dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="5dp"
-        android:text="360p"
-        android:textColor="@color/white"
-        android:textSize="12sp"
-        app:layout_constraintBottom_toTopOf="@+id/btn_speed"
-        app:layout_constraintEnd_toEndOf="@+id/btn_immersive"
-        tools:ignore="HardcodedText" />
-
-    <androidx.appcompat.widget.AppCompatTextView
-        android:id="@+id/btn_speed"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/shape_white15_r20"
-        android:gravity="center"
-        android:minWidth="62dp"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="5dp"
-        android:text="@string/speed"
-        android:textColor="@color/white"
-        android:textSize="12sp"
         app:layout_constraintBottom_toTopOf="@+id/layout_play_list"
-        app:layout_constraintEnd_toEndOf="@+id/btn_immersive" />
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:text="@string/app_name" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/layout_play_list"
@@ -440,18 +458,18 @@
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/btn_immersive_exit"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="38dp"
+        android:layout_height="38dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="10dp"
         android:alpha="0.72"
         android:background="@drawable/bg_immersive_exit_btn"
         android:importantForAccessibility="no"
-        android:padding="7dp"
+        android:padding="8dp"
         android:scaleType="centerInside"
         android:visibility="gone"
-        app:layout_constraintBottom_toTopOf="@+id/seekbar"
+        app:layout_constraintBottom_toBottomOf="@+id/layout_play_list"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="@+id/layout_play_list"
         app:srcCompat="@drawable/ic_immersive_exit"
         tools:visibility="visible" />
 
@@ -459,7 +477,7 @@
         android:id="@+id/group_control"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        app:constraint_referenced_ids="layout_options,btn_speed,btn_resolution,text_name,layout_play_list,btn_immersive" />
+        app:constraint_referenced_ids="layout_options,text_name,btn_immersive" />
 
     <SeekBar
         android:id="@+id/seekbar"

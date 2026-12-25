@@ -33,6 +33,8 @@ import com.sphere.shortvideos.databinding.ActivityDramaPlayPangleBinding
 import com.sphere.shortvideos.dialogs.BackRecommendDialogFragment
 import com.sphere.shortvideos.dialogs.TaskInfoDialogFragment
 import com.sphere.shortvideos.dialogs.showIndexSelectorDialog
+import com.sphere.shortvideos.dialogs.showOwnOptionBottomSheet
+import com.sphere.shortvideos.dialogs.showPlaybackMoreBottomSheet
 import com.sphere.shortvideos.helper.DialogFragmentDisplayHelper
 import com.sphere.shortvideos.helper.DramaRecommendPool
 import com.sphere.shortvideos.helper.HelperRewardShow
@@ -81,6 +83,7 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         { _, _ -> }
     private var controlViewHideJob: Job? = null
     private val speedArr = arrayOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+    private var currentSpeed = 1.0f
     private var isForceShowAd: Boolean = false
     private var lastIsEven: Boolean = false
     private var hasSelectedFirstEpisode: Boolean = false
@@ -268,27 +271,14 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
                         }
                     }
                 }
-                binding.btnSpeed.setOnClickListener {
-                    MaterialAlertDialogBuilder(activity).setTitle(getString(R.string.speed))
-                        .setItems(speedArr.map { "$it" }.toTypedArray()) { dialog, which ->
-                            val curSpeed = speedArr.getOrNull(which) ?: 1.0f
-                            binding.btnSpeed.text = "${curSpeed}x"
-                            detailFragment?.setVideoSpeed(curSpeed)
-                        }.show()
+                renderPangleSpeed()
+                binding.layoutImmersiveSpeed.setOnClickListener {
+                    showPangleSpeedDialog()
                 }
-                binding.btnResolution.setOnClickListener {
-                    if (resolutions.isNullOrEmpty()) return@setOnClickListener
-                    MaterialAlertDialogBuilder(activity).setTitle(getString(R.string.resolution))
-                        .setItems((resolutions ?: arrayOf()).map { it.toString(VideoRef.TYPE_VIDEO) }
-                            .toTypedArray()) { dialog, which ->
-                            val curResolution = resolutions?.getOrNull(which) ?: Resolution.SuperHigh
-                            binding.btnResolution.text = "${curResolution.toString(VideoRef.TYPE_VIDEO)}"
-                            detailFragment?.setResolution(curResolution)
-                        }.show()
+                binding.btnOwnMore.setOnClickListener {
+                    showPangleMoreDialog()
                 }
-                onVideoInfoFetched = { resolutions, currentResolution ->
-                    binding.btnResolution.text = "${currentResolution?.toString(VideoRef.TYPE_VIDEO)}"
-                }
+                onVideoInfoFetched = { _, _ -> }
                 showDramaFragment(item)
             }
         }
@@ -547,10 +537,8 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         hasCompletedInitialLongHide = true
         isImmersiveMode = true
         binding.groupControl.visibility = View.INVISIBLE
-        val h = binding.layoutPlayList.height
-        val lp = binding.layoutPlayList.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-        val drop = if (h > 0) (h + (lp?.bottomMargin ?: 0)).toFloat() else 48f * resources.displayMetrics.density
-        introController.onControlsVisibilityChanged(visible = false, dropOffsetPx = drop, forceHide = manual)
+        binding.layoutPlayList.visibility = View.VISIBLE
+        introController.onControlsVisibilityChanged(visible = false, dropOffsetPx = 0f, forceHide = manual)
         syncBottomScrimVisibility()
         setImmersiveExitVisible(true)
     }
@@ -566,6 +554,64 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         if (rescheduleHide) {
             schedulePangleControlHide()
         }
+    }
+
+    private fun formatSpeedLabel(value: Float): String = "${value.toString().removeSuffix(".0")}x"
+
+    private fun renderPangleSpeed() {
+        binding.tvImmersiveSpeed.text = formatSpeedLabel(currentSpeed)
+    }
+
+    private fun optionSheetHeightPx(): Int {
+        val totalHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val minHeight = (164f * resources.displayMetrics.density).toInt()
+        return (totalHeight * 0.20f).toInt().coerceAtLeast(minHeight).coerceAtMost((totalHeight * 0.32f).toInt())
+    }
+
+    private fun moreSheetHeightPx(hasQuality: Boolean): Int {
+        if (!hasQuality) return optionSheetHeightPx()
+        val totalHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val minHeight = (228f * resources.displayMetrics.density).toInt()
+        return (totalHeight * 0.28f).toInt().coerceAtLeast(minHeight).coerceAtMost((totalHeight * 0.36f).toInt())
+    }
+
+    private fun showPangleSpeedDialog() {
+        showOwnOptionBottomSheet(
+            titleRes = R.string.speed,
+            labels = speedArr.map(::formatSpeedLabel),
+            checkedIndex = speedArr.indexOf(currentSpeed).coerceAtLeast(0),
+            sheetHeightPx = optionSheetHeightPx(),
+            dimBehind = true,
+            onSelect = { which ->
+                currentSpeed = speedArr.getOrNull(which) ?: 1.0f
+                renderPangleSpeed()
+                detailFragment?.setVideoSpeed(currentSpeed)
+            },
+        )
+    }
+
+    private fun showPangleMoreDialog() {
+        val resList = resolutions?.toList().orEmpty()
+        val resLabels = resList.map { it.toString(VideoRef.TYPE_VIDEO) }
+        val checkedResIndex = currentResolution?.let { cur -> resList.indexOf(cur) } ?: -1
+        showPlaybackMoreBottomSheet(
+            speedLabels = speedArr.map(::formatSpeedLabel),
+            checkedSpeedIndex = speedArr.indexOf(currentSpeed).coerceAtLeast(0),
+            qualityLabels = resLabels,
+            checkedQualityIndex = checkedResIndex,
+            sheetHeightPx = moreSheetHeightPx(resLabels.isNotEmpty()),
+            dimBehind = true,
+            onSelectSpeed = { which ->
+                currentSpeed = speedArr.getOrNull(which) ?: 1.0f
+                renderPangleSpeed()
+                detailFragment?.setVideoSpeed(currentSpeed)
+            },
+            onSelectQuality = { which ->
+                val picked = resList.getOrNull(which) ?: return@showPlaybackMoreBottomSheet
+                currentResolution = picked
+                detailFragment?.setResolution(picked)
+            },
+        )
     }
 
     private fun setImmersiveExitVisible(visible: Boolean) {
@@ -643,6 +689,7 @@ class PangleDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBindi
         super.onResume()
         introController.onResume()
         pageResumeAtMs = System.currentTimeMillis()
+        dialogNum = DialogFragmentDisplayHelper.countShowingPauseDialogFragments(supportFragmentManager)
         localEvent("drame_page")
         AdUtils.run {
             preloadUnlock()

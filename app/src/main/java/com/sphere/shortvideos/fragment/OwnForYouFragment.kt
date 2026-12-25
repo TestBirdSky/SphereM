@@ -389,6 +389,7 @@ class OwnForYouFragment : GenericFragment<FragmentPangleVideoContainerBinding>()
             position = position,
             total = card.episodeCount,
             cover = card.cover,
+            title = card.title,
         )
     }
 

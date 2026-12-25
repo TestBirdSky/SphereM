@@ -11,6 +11,26 @@ internal data class OwnStreamChoice(val url: String, val format: String?)
  *   其次 720P → 360P → 1080P+，同档位优先更低码率以减少首帧加载时间。
  */
 internal fun List<EpisodeStream>.playbackChoices(quality: String?): List<OwnStreamChoice> {
+    return sortedStreams(quality)
+        .flatMap { stream ->
+            listOfNotNull(stream.primaryUrl, stream.backupUrl)
+                .map(String::trim)
+                .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
+                .map { OwnStreamChoice(it, stream.format) }
+        }.distinctBy { it.url }
+}
+
+internal fun List<EpisodeStream>.defaultAutoQualityKey(): String? {
+    return sortedStreams(null)
+        .firstOrNull { stream ->
+            listOfNotNull(stream.primaryUrl, stream.backupUrl)
+                .map(String::trim)
+                .any { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        }
+        ?.qualityKey
+}
+
+private fun List<EpisodeStream>.sortedStreams(quality: String?): List<EpisodeStream> {
     val comparator = if (quality != null) {
         compareByDescending<EpisodeStream> { it.qualityKey == quality }
             .thenByDescending { it.height ?: 0 }
@@ -21,12 +41,6 @@ internal fun List<EpisodeStream>.playbackChoices(quality: String?): List<OwnStre
             .thenBy { it.bitrate?.takeIf { b -> b > 0 } ?: Int.MAX_VALUE }
     }
     return sortedWith(comparator)
-        .flatMap { stream ->
-            listOfNotNull(stream.primaryUrl, stream.backupUrl)
-                .map(String::trim)
-                .filter { it.startsWith("https://", true) || it.startsWith("http://", true) }
-                .map { OwnStreamChoice(it, stream.format) }
-        }.distinctBy { it.url }
 }
 
 private fun EpisodeStream.effectiveShortSide(): Int? =

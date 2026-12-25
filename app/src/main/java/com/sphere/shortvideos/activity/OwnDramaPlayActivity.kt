@@ -43,6 +43,7 @@ import com.sphere.shortvideos.dialogs.OwnBackRecommendation
 import com.sphere.shortvideos.dialogs.TaskInfoDialogFragment
 import com.sphere.shortvideos.dialogs.showOwnIndexSelectorDialog
 import com.sphere.shortvideos.dialogs.showOwnOptionBottomSheet
+import com.sphere.shortvideos.dialogs.showPlaybackMoreBottomSheet
 import com.sphere.shortvideos.helper.DialogFragmentDisplayHelper
 import com.sphere.shortvideos.helper.HelperRewardShow
 import com.sphere.shortvideos.helper.ad.AdUtils
@@ -57,6 +58,7 @@ import com.sphere.shortvideos.playback.OwnPlaybackPager
 import com.sphere.shortvideos.playback.OwnWatchRewards
 import com.sphere.shortvideos.playback.SharedOwnPlayer
 import com.sphere.shortvideos.playback.bindPlaybackSeek
+import com.sphere.shortvideos.playback.defaultAutoQualityKey
 import com.sphere.shortvideos.playback.isTrackingPlaybackSeek
 import com.sphere.shortvideos.playback.playbackChoices
 import com.sphere.shortvideos.playback.qualityKey
@@ -214,11 +216,24 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         }
         binding.ownBack.isVisible = true
         binding.ownBack.setOnClickListener { onBackActioned() }
-        binding.groupControl.isVisible = false
+        // 严禁把 groupControl 设为 GONE（否则 layout_options 折叠为 0x0 导致锚定其上的奖励浮标偏出右边界）
+        binding.groupControl.visibility = if (canSeamlessAdoptNow) View.VISIBLE else View.INVISIBLE
+        binding.layoutPlayList.visibility = if (canSeamlessAdoptNow) View.VISIBLE else View.INVISIBLE
         binding.layoutPriceProgress.isVisible = canSeamlessAdoptNow
         binding.tvTipsNum.isVisible = canSeamlessAdoptNow
         if (canSeamlessAdoptNow) {
+            val totalFromIntent = intent.getIntExtra(TOTAL, 0)
+            binding.textPlayEp.text = if (totalFromIntent > 0) {
+                getString(R.string.own_episode_progress, expectedEpisode, totalFromIntent)
+            } else {
+                getString(R.string.own_episode_number, expectedEpisode)
+            }
+            binding.tvOwnImmersiveEp.text = "Ep.$expectedEpisode"
+            intent.getStringExtra(TITLE)?.takeIf(String::isNotBlank)?.let {
+                binding.textName.text = it
+            }
             playback?.let { binding.seekbar.renderPlaybackSeek(it.position, it.duration) }
+            syncBottomScrimVisibility()
         }
         binding.seekbar.bindPlaybackSeek(onTrackingChanged = { tracking ->
             if (tracking) showPlaybackControls() else scheduleControlHide()
@@ -229,8 +244,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             showPlaybackControls()
             scheduleControlHide()
         }
-        binding.btnSpeed.setOnClickListener { chooseSpeed() }
-        binding.btnResolution.setOnClickListener { chooseQuality() }
+        binding.layoutImmersiveSpeed.setOnClickListener { chooseSpeed() }
+        binding.btnOwnMore.setOnClickListener { openMoreSettingsSheet() }
         binding.btnCollect.setOnClickListener { toggleCollection() }
         binding.layoutPriceProgress.setOnClickListener {
             if (!supportFragmentManager.isStateSaved) {
@@ -354,10 +369,16 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             playback?.showRequestState(true)
         }
         request = lifecycleScope.launch {
-            val detail = OwnPreloadCache.getOrFetchDetail(target)
+            var detail = OwnPreloadCache.getOrFetchDetail(target)
+            if (detail == null && adoptedImmediatelyKey != null) {
+                delay(1200L)
+                detail = OwnPreloadCache.getOrFetchDetail(target)
+            }
             if (detail == null) {
                 hideInitialPosterForError()
-                playback?.showRequestState(false, OwnPlaybackPager.Notice.LOAD_FAILED)
+                if (adoptedImmediatelyKey == null) {
+                    playback?.showRequestState(false, OwnPlaybackPager.Notice.LOAD_FAILED)
+                }
                 return@launch
             }
             val edition = detail.edition
@@ -512,9 +533,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         val episode = episodes.getOrNull(index)?.number ?: return
         binding.textPlayEp.text = getString(R.string.own_episode_progress, episode, card?.episodeCount ?: episodes.size)
         binding.tvOwnImmersiveEp.text = "Ep.$episode"
-        binding.btnResolution.isEnabled = qualityOptions(index).isNotEmpty()
-        binding.btnResolution.text = quality?.takeIf { selected -> selected in qualityOptions(index) }
-            ?.let(::qualityName) ?: getString(R.string.own_quality)
+        binding.btnOwnMore.isEnabled = episodes.isNotEmpty()
         val curPos = playback?.position ?: 0L
         val curDur = playback?.duration ?: 0L
         binding.seekbar.renderPlaybackSeek(curPos, curDur)
@@ -691,23 +710,18 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         backRecommendWatchTimer.onPlayingChanged(activelyWatching)
     }
 
-    private fun computeImmersiveDropOffsetPx(): Float {
-        val h = binding.layoutPlayList.height
-        val lp = binding.layoutPlayList.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-        val bottomMargin = lp?.bottomMargin ?: 0
-        return if (h > 0) (h + bottomMargin).toFloat() else 46f * resources.displayMetrics.density
-    }
-
     private fun showPlaybackControls() {
         controlHideJob?.cancel()
-        if (episodes.isEmpty() || nonPausingSheetOpen) return
+        if ((episodes.isEmpty() && adoptedImmediatelyKey == null) || nonPausingSheetOpen) return
         isImmersiveMode = false
         manualImmersive = false
         binding.groupControl.visibility = View.VISIBLE
+        binding.layoutPlayList.visibility = View.VISIBLE
         introController.onControlsVisibilityChanged(visible = true, dropOffsetPx = 0f)
         syncBottomScrimVisibility()
         setImmersiveEpisodeVisible(false)
         setImmersiveExitVisible(false)
+        setTopSpeedVisible(true)
     }
 
     private fun scheduleControlHide() {
@@ -733,19 +747,32 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         isImmersiveMode = true
         manualImmersive = manual
         binding.groupControl.visibility = View.INVISIBLE
+        // 沉浸式时保留底部剧集入口，与沉浸式退出按钮并排显示在底部
+        binding.layoutPlayList.visibility = View.VISIBLE
         introController.onControlsVisibilityChanged(
             visible = false,
-            dropOffsetPx = computeImmersiveDropOffsetPx(),
+            dropOffsetPx = 0f,
             forceHide = manual,
         )
         syncBottomScrimVisibility()
         setImmersiveEpisodeVisible(true)
         setImmersiveExitVisible(true)
+        setTopSpeedVisible(true)
+    }
+
+    private fun setTopSpeedVisible(visible: Boolean) {
+        val shouldShow = visible && !nonPausingSheetOpen
+        binding.layoutImmersiveSpeed.animate().cancel()
+        binding.layoutImmersiveSpeed.isVisible = shouldShow
+        binding.layoutImmersiveSpeed.alpha = 1f
+        binding.btnOwnMore.animate().cancel()
+        binding.btnOwnMore.isVisible = shouldShow
+        binding.btnOwnMore.alpha = 1f
     }
 
     private fun setImmersiveExitVisible(visible: Boolean) {
         val target = binding.btnImmersiveExit
-        val shouldShow = visible && !nonPausingSheetOpen && episodes.isNotEmpty()
+        val shouldShow = visible && !nonPausingSheetOpen && (episodes.isNotEmpty() || adoptedImmediatelyKey != null)
         target.animate().cancel()
         if (shouldShow) {
             if (!target.isVisible) {
@@ -808,6 +835,12 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         return (totalHeight * 0.20f).toInt().coerceAtLeast(minHeight).coerceAtMost((totalHeight * 0.32f).toInt())
     }
 
+    private fun moreSheetHeightPx(): Int {
+        val totalHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val minHeight = (228f * resources.displayMetrics.density).toInt()
+        return (totalHeight * 0.28f).toInt().coerceAtLeast(minHeight).coerceAtMost((totalHeight * 0.36f).toInt())
+    }
+
     private fun enterHalfScreenSheet(sheetHeightPx: Int) {
         activeNonPausingSheet?.setOnDismissListener(null)
         activeNonPausingSheet?.dismiss()
@@ -817,6 +850,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         manualImmersive = false
         controlHideJob?.cancel()
         binding.groupControl.visibility = View.INVISIBLE
+        binding.layoutPlayList.visibility = View.INVISIBLE
         binding.ownControlsScrim.isVisible = false
         binding.seekbar.visibility = View.INVISIBLE
         binding.layoutPriceProgress.visibility = View.INVISIBLE
@@ -824,6 +858,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         introController.setSuppressedBySheet(true)
         setImmersiveEpisodeVisible(false)
         setImmersiveExitVisible(false)
+        setTopSpeedVisible(false)
         playback?.setFitMode(true)
         animateVideoBottomMargin(sheetHeightPx)
         syncPlaybackAllowance()
@@ -838,6 +873,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             awaitingEnterWindowFocus = true
         }
         binding.seekbar.visibility = View.VISIBLE
+        binding.layoutPlayList.visibility = View.VISIBLE
         binding.layoutPriceProgress.visibility = View.VISIBLE
         binding.tvTipsNum.visibility = View.VISIBLE
         introController.setSuppressedBySheet(false)
@@ -888,7 +924,10 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
 
     private fun chooseEpisode() {
         val active = playback ?: return
-        if (episodes.isEmpty()) return
+        if (episodes.isEmpty()) {
+            loadDetail()
+            return
+        }
         val currentEp = episodes.getOrNull(active.pageIndex)?.number ?: 1
         val total = (card?.episodeCount ?: episodes.size).coerceAtLeast(episodes.size)
         val sheetHeight = halfScreenSheetHeightPx()
@@ -997,21 +1036,34 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         )
     }
 
-    private fun chooseQuality() {
+    private fun openMoreSettingsSheet() {
         val index = playback?.pageIndex ?: return
+        val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
         val options = listOf(null) + qualityOptions(index)
-        val labels = options.map { it?.let(::qualityName) ?: getString(R.string.own_quality_auto) }
-        val sheetHeight = optionSheetHeightPx()
+        val autoKey = episodes.getOrNull(index)?.streams.orEmpty().defaultAutoQualityKey()
+        val autoLabel = if (autoKey != null) {
+            "${getString(R.string.own_quality_auto)} (${qualityName(autoKey)})"
+        } else {
+            getString(R.string.own_quality_auto)
+        }
+        val qualityLabels = options.map { it?.let(::qualityName) ?: autoLabel }
+        val sheetHeight = moreSheetHeightPx()
         enterHalfScreenSheet(sheetHeight)
-        activeNonPausingSheet = showOwnOptionBottomSheet(
-            titleRes = R.string.own_quality,
-            labels = labels,
-            checkedIndex = options.indexOf(quality).coerceAtLeast(0),
+        activeNonPausingSheet = showPlaybackMoreBottomSheet(
+            speedLabels = speeds.map(::speedName),
+            checkedSpeedIndex = speeds.indexOf(speed).coerceAtLeast(0),
+            qualityLabels = qualityLabels,
+            checkedQualityIndex = options.indexOf(quality).coerceAtLeast(0),
             sheetHeightPx = sheetHeight,
-            onSelect = { selected ->
+            onSelectSpeed = { selected ->
+                speed = speeds[selected]
+                playback?.setSpeed(speed)
+                renderSpeed()
+            },
+            onSelectQuality = { selected ->
                 quality = options[selected]
                 playback?.setQuality(quality)
-                renderEpisode(index)
+                renderEpisode(index, keepImmersive = isImmersiveMode)
             },
             onDismiss = { fromTouchOutside ->
                 exitHalfScreenSheet(resumeIfPaused = fromTouchOutside)
@@ -1032,7 +1084,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
     private fun speedName(value: Float) = "${value.toString().removeSuffix(".0")}x"
 
     private fun renderSpeed() {
-        binding.btnSpeed.text = if (speed == 1f) getString(R.string.speed) else speedName(speed)
+        binding.tvImmersiveSpeed.text = speedName(speed)
     }
 
     private fun toggleCollection() {
@@ -1179,6 +1231,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
         private const val POSITION = "own_position_ms"
         private const val TOTAL = "own_total"
         private const val COVER = "own_cover"
+        private const val TITLE = "own_title"
         private const val SPEED = "own_speed"
         private const val QUALITY = "own_quality"
 
@@ -1189,6 +1242,7 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
             position: Long = 0,
             total: Int? = null,
             cover: String? = null,
+            title: String? = null,
         ) {
             val id = when (lookup) {
                 is EditionLookup.ById -> lookup.editionId
@@ -1200,7 +1254,8 @@ class OwnDramaPlayActivity : GenericBindActivity<ActivityDramaPlayPangleBinding>
                 .putExtra(EPISODE, episode)
                 .putExtra(POSITION, position)
                 .putExtra(TOTAL, total ?: 0)
-                .putExtra(COVER, cover))
+                .putExtra(COVER, cover)
+                .putExtra(TITLE, title))
         }
 
     }

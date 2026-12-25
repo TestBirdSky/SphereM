@@ -603,7 +603,7 @@ object NotificationHelper {
                     if (RiskHelper.isDoLimitWithIp().not()) {
                         setOngoing(true)
                         setColorized(true)
-                        setColor(if (isDarkMode(mApp) ) Color.BLACK else Color.WHITE)
+                        setColor(if (isDarkMode(mApp) ) Color.GRAY else Color.WHITE)
                     }
                 }
                 .setContentTitle(title)

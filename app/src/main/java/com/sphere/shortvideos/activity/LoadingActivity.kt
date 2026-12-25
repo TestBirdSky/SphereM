@@ -33,6 +33,7 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
     private val mPostPermission = PostPermission(this)
     private val viewModel by viewModels<LoadingViewModel>()
     private var lastNotificationId = -1
+    private var hasCompletedNavigation = false
 
     override val binding by lazy {
         topMar = 0
@@ -71,6 +72,8 @@ class LoadingActivity : GenericBindActivity<ActivityLoadingBinding>() {
 
 
     private fun openMain() {
+        if (hasCompletedNavigation || isFinishing || isDestroyed) return
+        hasCompletedNavigation = true
         isFirstGoLoadingPage = false
         if (lastNotificationId <= 0 && AppLifecycleManager.isPrevPlayPage(this)) {
             finish()

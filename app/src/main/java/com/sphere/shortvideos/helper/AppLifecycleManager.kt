@@ -8,6 +8,7 @@ import com.adjust.sdk.Adjust
 import com.chartboost.sdk.impl.fa
 import com.sphere.shortvideos.activity.LoadingActivity
 import com.sphere.shortvideos.activity.MainActivity
+import com.sphere.shortvideos.activity.OwnDramaPlayActivity
 import com.sphere.shortvideos.activity.PangleDramaPlayActivity
 import com.sphere.shortvideos.baseui.GenericActivity
 import com.sphere.shortvideos.helper.ad.AdUtils
@@ -34,7 +35,7 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
         synchronized(activityList) { activityList.add(activity) }
         if (activity is GenericActivity) {
-            ownActivity.add(activity)
+            synchronized(ownActivity) { ownActivity.add(activity) }
         }
         logError("onActivityCreated-->$activity")
         if (activity is LoadingActivity) {
@@ -94,13 +95,15 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
                     delay(onDelayOnBackTime)
                     AdUtils.isInBack = true
                     runCatching {
-                        ArrayList(activityList).toMutableList().forEach { act ->
+                        val activitiesSnapshot = synchronized(activityList) { ArrayList(activityList) }
+                        val hasReturnTarget = synchronized(ownActivity) {
+                            ownActivity.any { it is MainActivity || isPlayPage(it) }
+                        }
+                        activitiesSnapshot.forEach { act ->
                             if (act !is GenericActivity) {
                                 act.finish()
-                            } else if (act is LoadingActivity) {
-                                if (ownActivity.find { it is MainActivity } != null) {
-                                    act.finish()
-                                }
+                            } else if (act is LoadingActivity && hasReturnTarget) {
+                                act.finish()
                             }
                         }
                     }
@@ -111,23 +114,37 @@ object AppLifecycleManager : Application.ActivityLifecycleCallbacks {
         }
     }
 
-    /** [activity] 在栈中的上一个页面是否为播放详情页 */
-    fun isPrevPlayPage(activity: Activity): Boolean {
+    /** 是否为视频播放详情页（兼容 Pangle 与自建双来源） */
+    fun isPlayPage(activity: Activity?): Boolean =
+        activity is PangleDramaPlayActivity || activity is OwnDramaPlayActivity
+
+    /** [activity] 在栈中的上一个有效页面是否为播放详情页（跳过正在销毁或冗余的 LoadingActivity） */
+    fun isPrevPlayPage(activity: Activity): Boolean = synchronized(ownActivity) {
         val index = ownActivity.indexOf(activity)
-        val prev = ownActivity.getOrNull(index - 1) ?: return false
-        return prev is PangleDramaPlayActivity && !prev.isFinishing && !prev.isDestroyed
+        if (index <= 0) return false
+        for (i in index - 1 downTo 0) {
+            val prev = ownActivity[i]
+            if (prev is LoadingActivity || prev.isFinishing || prev.isDestroyed) {
+                continue
+            }
+            return isPlayPage(prev)
+        }
+        false
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 
     override fun onActivityDestroyed(activity: Activity) {
         logError("onActivityDestroyed-->$activity")
-        synchronized(activityList) { activityList.remove(activity) }
-        if (NotificationHelper.isInApp.not() && activityList.isEmpty()) {
+        val isEmpty = synchronized(activityList) {
+            activityList.remove(activity)
+            activityList.isEmpty()
+        }
+        if (NotificationHelper.isInApp.not() && isEmpty) {
             AppHelper.isIceLuncher = true
         }
         if (activity is GenericActivity) {
-            ownActivity.remove(activity)
+            synchronized(ownActivity) { ownActivity.remove(activity) }
         }
     }
 

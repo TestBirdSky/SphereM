@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.LinearLayoutCompat
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
 import com.bytedance.sdk.shortplay.api.ShortPlay
@@ -212,6 +213,7 @@ fun GenericBindActivity<*>.showOwnOptionBottomSheet(
     labels: List<String>,
     checkedIndex: Int,
     sheetHeightPx: Int,
+    dimBehind: Boolean = false,
     onSelect: (index: Int) -> Unit,
     onDismiss: (fromTouchOutside: Boolean) -> Unit = {},
 ): BottomSheetDialog {
@@ -222,7 +224,7 @@ fun GenericBindActivity<*>.showOwnOptionBottomSheet(
     var dismissedByTouchOutside = false
     val dialog = BottomSheetDialog(this, R.style.TransparentMaterialDialog).apply {
         setContentView(binding.root)
-        window?.setDimAmount(0f)
+        window?.setDimAmount(if (dimBehind) 0.35f else 0f)
         runCatching {
             findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
@@ -244,12 +246,134 @@ fun GenericBindActivity<*>.showOwnOptionBottomSheet(
     dialog.setOnDismissListener { onDismiss.invoke(dismissedByTouchOutside) }
     binding.ivSheetClose.setOnClickListener { dialog.dismiss() }
 
+    populateOptionGrid(
+        container = binding.layoutOptionsContainer,
+        labels = labels,
+        initialCheckedIndex = checkedIndex,
+        dismissOnPick = true,
+        dialog = dialog,
+        onSelect = onSelect,
+    )
+
+    dialog.show()
+    return dialog
+}
+
+fun GenericBindActivity<*>.showPlaybackMoreBottomSheet(
+    speedLabels: List<String>,
+    checkedSpeedIndex: Int,
+    qualityLabels: List<String>,
+    checkedQualityIndex: Int,
+    sheetHeightPx: Int,
+    dimBehind: Boolean = false,
+    onSelectSpeed: (index: Int) -> Unit,
+    onSelectQuality: (index: Int) -> Unit,
+    onDismiss: (fromTouchOutside: Boolean) -> Unit = {},
+): BottomSheetDialog {
+    val binding = DialogOwnOptionSheetBinding.inflate(LayoutInflater.from(this), window.decorView as ViewGroup, false)
+    binding.root.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sheetHeightPx)
+    binding.tvSheetTitle.setText(R.string.settings)
+
+    var dismissedByTouchOutside = false
+    val dialog = BottomSheetDialog(this, R.style.TransparentMaterialDialog).apply {
+        setContentView(binding.root)
+        window?.setDimAmount(if (dimBehind) 0.35f else 0f)
+        runCatching {
+            findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                sheet.layoutParams = sheet.layoutParams.apply { height = sheetHeightPx }
+                val behavior = BottomSheetBehavior.from(sheet)
+                behavior.peekHeight = sheetHeightPx
+                behavior.state = BottomSheetBehavior.STATE_EXPANDED
+                behavior.skipCollapsed = true
+            }
+        }
+        setCancelable(true)
+        setCanceledOnTouchOutside(true)
+        create()
+        findViewById<View>(com.google.android.material.R.id.touch_outside)?.setOnClickListener {
+            dismissedByTouchOutside = true
+            cancel()
+        }
+    }
+    dialog.setOnDismissListener { onDismiss.invoke(dismissedByTouchOutside) }
+    binding.ivSheetClose.setOnClickListener { dialog.dismiss() }
+
+    if (qualityLabels.isNotEmpty()) {
+        binding.layoutOptionsContainer.addView(createOptionSectionHeader(R.string.own_quality, topMarginPx = 0))
+        populateOptionGrid(
+            container = binding.layoutOptionsContainer,
+            labels = qualityLabels,
+            initialCheckedIndex = checkedQualityIndex,
+            dismissOnPick = true,
+            compact = true,
+            dialog = dialog,
+            onSelect = onSelectQuality,
+        )
+    }
+    if (speedLabels.isNotEmpty()) {
+        val topMargin = if (qualityLabels.isNotEmpty()) dp2Px(8) else 0
+        binding.layoutOptionsContainer.addView(createOptionSectionHeader(R.string.speed, topMarginPx = topMargin))
+        populateOptionGrid(
+            container = binding.layoutOptionsContainer,
+            labels = speedLabels,
+            initialCheckedIndex = checkedSpeedIndex,
+            dismissOnPick = true,
+            compact = true,
+            dialog = dialog,
+            onSelect = onSelectSpeed,
+        )
+    }
+
+    dialog.show()
+    return dialog
+}
+
+private fun GenericBindActivity<*>.createOptionSectionHeader(titleRes: Int, topMarginPx: Int): TextView {
+    return TextView(this).apply {
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            topMargin = topMarginPx
+            bottomMargin = dp2Px(6)
+        }
+        setText(titleRes)
+        textSize = 12f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(Color.parseColor("#A8A3B8"))
+    }
+}
+
+private fun GenericBindActivity<*>.populateOptionGrid(
+    container: LinearLayoutCompat,
+    labels: List<String>,
+    initialCheckedIndex: Int,
+    dismissOnPick: Boolean,
+    dialog: BottomSheetDialog,
+    compact: Boolean = false,
+    onSelect: (index: Int) -> Unit,
+) {
     val primaryColor = ContextCompat.getColor(this, R.color.color_primary)
     val columns = 3
-    val chipHeight = dp2Px(38)
-    val rowGap = dp2Px(8)
+    val chipHeight = dp2Px(if (compact) 32 else 38)
+    val rowGap = dp2Px(if (compact) 6 else 8)
     val colGap = dp2Px(8)
-    val radiusPx = dp2Px(10).toFloat()
+    val radiusPx = dp2Px(if (compact) 9 else 10).toFloat()
+    val chips = arrayOfNulls<TextView>(labels.size)
+
+    fun applyChipStyle(view: TextView, selected: Boolean) {
+        view.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        view.setTextColor(if (selected) Color.WHITE else Color.parseColor("#D5D2DE"))
+        view.background = GradientDrawable().apply {
+            cornerRadius = radiusPx
+            setColor(if (selected) Color.parseColor("#312156") else Color.parseColor("#252330"))
+            setStroke(
+                dp2Px(1),
+                if (selected) primaryColor else Color.parseColor("#1FFFFFFF"),
+            )
+        }
+    }
 
     val rows = labels.withIndex().chunked(columns)
     rows.forEachIndexed { rowIdx, rowItems ->
@@ -273,7 +397,7 @@ fun GenericBindActivity<*>.showOwnOptionBottomSheet(
                 rowLayout.addView(spacer)
                 continue
             }
-            val selected = indexed.index == checkedIndex
+            val selected = indexed.index == initialCheckedIndex
             val chip = TextView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(0, chipHeight, 1f).apply {
                     if (col < columns - 1) marginEnd = colGap
@@ -281,32 +405,33 @@ fun GenericBindActivity<*>.showOwnOptionBottomSheet(
                 gravity = Gravity.CENTER
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(dp2Px(8), 0, dp2Px(8), 0)
+                setPadding(dp2Px(6), 0, dp2Px(6), 0)
                 text = indexed.value
                 textSize = 14f
-                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (selected) Color.WHITE else Color.parseColor("#D5D2DE"))
-                background = GradientDrawable().apply {
-                    cornerRadius = radiusPx
-                    setColor(if (selected) Color.parseColor("#312156") else Color.parseColor("#252330"))
-                    setStroke(
-                        dp2Px(1),
-                        if (selected) primaryColor else Color.parseColor("#1FFFFFFF"),
-                    )
-                }
+                androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                    this,
+                    10,
+                    14,
+                    1,
+                    android.util.TypedValue.COMPLEX_UNIT_SP,
+                )
+                applyChipStyle(this, selected)
                 AnimViewHelper.applyPressBounceEffect(this)
                 setOnClickListener {
+                    chips.forEachIndexed { idx, tv ->
+                        if (tv != null) applyChipStyle(tv, idx == indexed.index)
+                    }
                     onSelect(indexed.index)
-                    dialog.dismiss()
+                    if (dismissOnPick) {
+                        dialog.dismiss()
+                    }
                 }
             }
+            chips[indexed.index] = chip
             rowLayout.addView(chip)
         }
-        binding.layoutOptionsContainer.addView(rowLayout)
+        container.addView(rowLayout)
     }
-
-    dialog.show()
-    return dialog
 }
 
 fun animateMaxLines(textView: TextView, targetLines: Int) {

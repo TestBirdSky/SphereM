@@ -19,13 +19,15 @@ import kotlin.random.Random
 
 /**
  * 原生 Canvas 全屏落钱粒子动画，替代原 2.5MB Lottie JSON，零第三方库依赖。
- * 运动参数按原 anim_falling_money.json（34 层飘落钞票）等比还原，并在底部无缝回收循环。
+ * 按「一阵倾泻（约 2.5~3 秒自然落完）→ 停顿休息（2 秒，零渲染开销）→ 下一阵」节奏循环，避免持续满屏落钱造成视觉疲劳。
  */
 class FallingMoneyView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0,
 ) : View(context, attrs, defStyleAttr) {
+
+    var restDurationMs: Long = DEFAULT_REST_DURATION_MS
 
     private class MoneyParticle(
         var spriteIndex: Int = 0,
@@ -43,6 +45,7 @@ class FallingMoneyView @JvmOverloads constructor(
         var rotSpeed: Float = 0f,
         var margin: Float = 0f,
         var age: Float = 0f,
+        var finished: Boolean = false,
     )
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -52,8 +55,14 @@ class FallingMoneyView @JvmOverloads constructor(
     private var sprites: Array<Bitmap> = emptyArray()
     private val particles = Array(PARTICLE_COUNT) { MoneyParticle() }
     private var initialized = false
+    private var active = false
     private var running = false
     private var lastFrameNanos = 0L
+
+    private val nextWaveRunnable = Runnable {
+        if (!active || !isAttachedToWindow || visibility != VISIBLE || windowVisibility != VISIBLE) return@Runnable
+        launchWave()
+    }
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -64,9 +73,13 @@ class FallingMoneyView @JvmOverloads constructor(
                 ((frameTimeNanos - lastFrameNanos) / 1_000_000_000f).coerceIn(0.001f, MAX_DT_SEC)
             }
             lastFrameNanos = frameTimeNanos
-            step(dt)
+            val hasActiveParticles = step(dt)
             invalidate()
-            Choreographer.getInstance().postFrameCallback(this)
+            if (hasActiveParticles) {
+                Choreographer.getInstance().postFrameCallback(this)
+            } else {
+                enterRestPhase()
+            }
         }
     }
 
@@ -77,23 +90,42 @@ class FallingMoneyView @JvmOverloads constructor(
     }
 
     fun startAnimation() {
-        if (running) return
+        if (active) return
         if (!isAttachedToWindow || visibility != VISIBLE) return
         ensureSprites()
         if (sprites.isEmpty()) return
-        if (!initialized && width > 0 && height > 0) {
-            resetParticles(width.toFloat(), height.toFloat())
+        active = true
+        if (width > 0 && height > 0) {
+            launchWave()
         }
+    }
+
+    fun stopAnimation() {
+        active = false
+        running = false
+        lastFrameNanos = 0L
+        removeCallbacks(nextWaveRunnable)
+        Choreographer.getInstance().removeFrameCallback(frameCallback)
+    }
+
+    private fun launchWave() {
+        if (!active || width <= 0 || height <= 0 || sprites.isEmpty()) return
+        removeCallbacks(nextWaveRunnable)
+        resetParticles(width.toFloat(), height.toFloat())
         running = true
         lastFrameNanos = 0L
         Choreographer.getInstance().removeFrameCallback(frameCallback)
         Choreographer.getInstance().postFrameCallback(frameCallback)
     }
 
-    fun stopAnimation() {
+    private fun enterRestPhase() {
         running = false
         lastFrameNanos = 0L
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        removeCallbacks(nextWaveRunnable)
+        if (active && isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE) {
+            postDelayed(nextWaveRunnable, restDurationMs.coerceAtLeast(300L))
+        }
     }
 
     fun cancelAnimation() {
@@ -134,10 +166,11 @@ class FallingMoneyView @JvmOverloads constructor(
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) {
             ensureSprites()
-            if (sprites.isNotEmpty()) {
-                resetParticles(w.toFloat(), h.toFloat())
-                if (isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE) {
+            if (sprites.isNotEmpty() && isAttachedToWindow && visibility == VISIBLE && windowVisibility == VISIBLE) {
+                if (!active) {
                     startAnimation()
+                } else if (!initialized) {
+                    launchWave()
                 }
             }
         }
@@ -176,7 +209,7 @@ class FallingMoneyView @JvmOverloads constructor(
         val colWidth = w / COLUMN_BUCKETS
         val baseX = (col * colWidth + random.nextFloat() * colWidth).coerceIn(-margin * 0.3f, w + margin * 0.3f)
 
-        val speedY = lerp(0.42f, 0.88f, depth) * h
+        val speedY = lerp(0.58f, 0.92f, depth) * h
         val driftX = (random.nextFloat() * 2f - 1f) * 0.028f * w
         val swayAmp = lerp(0.026f, 0.052f, random.nextFloat()) * w
         val swayFreq = lerp(0.60f, 1.15f, random.nextFloat())
@@ -196,36 +229,42 @@ class FallingMoneyView @JvmOverloads constructor(
         p.rotSpeed = lerp(-36f, 36f, random.nextFloat())
         p.margin = margin
         p.age = 0f
+        p.finished = false
 
         p.y = if (initialSpawn) {
-            // 首批 6 张紧贴顶部立即入场，其余按阶梯在顶部上方错峰排队，还原倾泻感且无空白等待
+            // 首批 6 张紧贴顶部立即入场，其余按紧凑阶梯在顶部上方错峰倾泻，单波约 2.5~3 秒干净落完
             if (index < 6) {
-                lerp(-margin, h * 0.06f, random.nextFloat())
+                lerp(-margin, h * 0.04f, random.nextFloat())
             } else {
                 val frac = (index - 6).toFloat() / (PARTICLE_COUNT - 6).coerceAtLeast(1)
-                -margin - (frac * 1.18f + random.nextFloat() * 0.14f) * h
+                -margin - (frac * 0.72f + random.nextFloat() * 0.10f) * h
             }
         } else {
             -margin - random.nextFloat() * (h * 0.18f)
         }
     }
 
-    private fun step(dt: Float) {
+    private fun step(dt: Float): Boolean {
         val w = width.toFloat()
         val h = height.toFloat()
-        if (w <= 0f || h <= 0f || !initialized || sprites.isEmpty()) return
+        if (w <= 0f || h <= 0f || !initialized || sprites.isEmpty()) return false
 
+        var hasActive = false
         for (i in particles.indices) {
             val p = particles[i]
+            if (p.finished) continue
             p.age += dt
             p.y += p.speedY * dt
             p.baseX += p.driftX * dt
             p.rotation += p.rotSpeed * dt
 
             if (p.y - p.margin > h) {
-                spawnParticle(p, i, w, h, initialSpawn = false)
+                p.finished = true
+            } else {
+                hasActive = true
             }
         }
+        return hasActive
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -235,6 +274,7 @@ class FallingMoneyView @JvmOverloads constructor(
         val h = height.toFloat()
 
         for (p in particles) {
+            if (p.finished) continue
             if (p.y + p.margin < 0f || p.y - p.margin > h) continue
             val bmp = sprites[p.spriteIndex]
             val swayX = sin((p.age * p.swayOmega + p.swayPhase).toDouble()).toFloat() * p.swayAmp
@@ -263,6 +303,7 @@ class FallingMoneyView @JvmOverloads constructor(
         private const val PARTICLE_COUNT = 32
         private const val COLUMN_BUCKETS = 8
         private const val MAX_DT_SEC = 0.05f
+        private const val DEFAULT_REST_DURATION_MS = 2_000L
 
         private val SPRITE_RES_IDS = intArrayOf(
             R.drawable.ic_falling_money_1,
