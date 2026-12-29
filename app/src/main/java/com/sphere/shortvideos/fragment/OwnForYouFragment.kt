@@ -519,6 +519,7 @@ class OwnForYouFragment : GenericFragment<FragmentPangleVideoContainerBinding>()
         navigating = false
         localEvent("foru_page")
         refreshCollection()
+        player?.clearUserPause()
         if (returnedFromDetail) {
             syncCurrentCardAfterDetailReturn()
         } else {

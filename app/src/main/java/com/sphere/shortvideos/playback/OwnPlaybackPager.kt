@@ -465,6 +465,18 @@ internal class OwnPlaybackPager(
         syncPlay()
     }
 
+    /**
+     * 清除用户手动暂停标记（并在播完态下回到开头），实际是否起播仍由 setAllowed()/syncPlay() 决定。
+     */
+    fun clearUserPause() {
+        if (released) return
+        userPaused = false
+        target?.binding?.playIcon?.isVisible = false
+        if (SharedOwnPlayer.isOwner(this) && SharedOwnPlayer.playbackState(this) == Player.STATE_ENDED) {
+            SharedOwnPlayer.seekTo(this, 0L)
+        }
+    }
+
     fun setSpeed(speed: Float) {
         playbackSpeed = speed
         SharedOwnPlayer.setSpeed(this, speed)

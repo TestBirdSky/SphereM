@@ -158,7 +158,6 @@ class MainActivity : GenericBindActivity<ActivityMainBinding>() {
             findItem(R.id.tab_user).icon = R.drawable.ic_nav_user.fetchIcon()
             findItem(R.id.tab_task).icon = R.drawable.ic_nav_task.fetchIcon()
             findItem(R.id.tab_video).icon = R.drawable.ic_nav_video.fetchIcon()
-            h.addViewWallet(binding.centerWallet, this@MainActivity)
         }
     }
 
